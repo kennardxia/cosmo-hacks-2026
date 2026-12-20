@@ -12,7 +12,13 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
+import type {
+  GameSessionResult,
+  PlayerProgress,
+  Question,
+  SubjectId,
+  YearTierId,
+} from '../../types';
 import { pickNextQuestion, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
 import { QuizModal } from '../../components/QuizModal';
@@ -22,15 +28,17 @@ import {
   TOWER_LIST,
   TOWER_SPECS,
   TOTAL_WAVES,
+  WAVE_DEFS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  type EnemyKind,
   type TowerKind,
 } from './constants';
 import { TowerDefenseEngine, type TdSnapshot } from './engine';
 
 interface TowerDefenseViewProps {
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
   deckTitle: string;
   customDeckId: string | null;
   weakSpotOnly: boolean;
@@ -63,9 +71,16 @@ const INITIAL_SNAP: TdSnapshot = {
   selectedTower: null,
 };
 
+const ENEMY_NAMES: Record<EnemyKind, string> = {
+  grunt: 'Scout',
+  runner: 'Sprinter',
+  tank: 'Ironclad',
+  boss: 'Boss',
+};
+
 export function TowerDefenseView({
   subject,
-  grade,
+  yearTier,
   deckTitle,
   customDeckId,
   weakSpotOnly,
@@ -81,8 +96,13 @@ export function TowerDefenseView({
   const [snap, setSnap] = useState<TdSnapshot>(INITIAL_SNAP);
   const [buildKind, setBuildKind] = useState<TowerKind | null>('arcane');
   const [activeQuiz, setActiveQuiz] = useState<ShuffledQuestion | null>(null);
+  const [quizUiStats, setQuizUiStats] = useState({
+    answered: 0,
+    correct: 0,
+    streak: 0,
+    maxStreak: 0,
+  });
 
-  // Live session tracking via refs so engine end callback sees latest values
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const statsRef = useRef({
@@ -103,7 +123,7 @@ export function TowerDefenseView({
         id: `td_${Date.now().toString(36)}`,
         game: 'tower-defense',
         subject,
-        grade,
+        yearTier,
         deckTitle,
         customDeckId: customDeckId ?? undefined,
         weakSpotOnly,
@@ -120,7 +140,7 @@ export function TowerDefenseView({
         timestamp: Date.now(),
       });
     },
-    [customDeckId, deckTitle, grade, onComplete, subject, weakSpotOnly]
+    [customDeckId, deckTitle, onComplete, subject, weakSpotOnly, yearTier]
   );
 
   useEffect(() => {
@@ -140,13 +160,13 @@ export function TowerDefenseView({
 
   const openQuiz = useCallback(() => {
     if (snap.gameOver || activeQuiz) return;
-    const preferWeak = snap.isBossWave;
+    const preferWeak = snap.isBossWave || weakSpotOnly;
     const q = pickNextQuestion(pool, progressRef.current, statsRef.current.recentIds, preferWeak);
     statsRef.current.recentIds.push(q.source.id);
     engineRef.current?.setQuizPaused(true);
     setActiveQuiz(q);
     sfx.click();
-  }, [activeQuiz, pool, snap.gameOver, snap.isBossWave]);
+  }, [activeQuiz, pool, snap.gameOver, snap.isBossWave, weakSpotOnly]);
 
   const closeQuiz = useCallback(() => {
     setActiveQuiz(null);
@@ -169,12 +189,12 @@ export function TowerDefenseView({
       missed: [],
       newlyMasteredIds: [],
     };
+    setQuizUiStats({ answered: 0, correct: 0, streak: 0, maxStreak: 0 });
     setActiveQuiz(null);
     setBuildKind('arcane');
     engineRef.current?.reset();
   };
 
-  // Keyboard shortcuts for snappy desktop play
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (activeQuiz) return;
@@ -209,6 +229,12 @@ export function TowerDefenseView({
       const pts = 50 + s.streak * 10;
       sfx.correct(s.streak);
       engineRef.current?.addQuizReward(gold, pts, `+${gold}g Quiz Bonus!`);
+      setQuizUiStats({
+        answered: s.answered,
+        correct: s.correct,
+        streak: s.streak,
+        maxStreak: s.maxStreak,
+      });
       return { rewardLabel: `+${gold}g Gold` };
     } else {
       s.streak = 0;
@@ -216,12 +242,22 @@ export function TowerDefenseView({
       onAnswerRecorded(activeQuiz.source.id, false, 0);
       sfx.wrong();
       engineRef.current?.addQuizReward(5, 0, '+5g Study Bonus');
+      setQuizUiStats({
+        answered: s.answered,
+        correct: s.correct,
+        streak: 0,
+        maxStreak: s.maxStreak,
+      });
       return { rewardLabel: '+5g · Weak Spot Saved' };
     }
   };
 
-  const nextGoldPreview = 40 + Math.min(statsRef.current.streak, 5) * 8;
+  const nextGoldPreview = 40 + Math.min(quizUiStats.streak, 5) * 8;
   const selSpec = snap.selectedTower ? TOWER_SPECS[snap.selectedTower.kind] : null;
+  const nextWaveDef = !snap.waveActive && snap.wave < TOTAL_WAVES ? WAVE_DEFS[snap.wave] : null;
+  const nextWaveSummary = nextWaveDef
+    ? nextWaveDef.spawns.map((g) => `${g.count}× ${ENEMY_NAMES[g.kind]}`).join(' · ')
+    : null;
 
   return (
     <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
@@ -302,10 +338,10 @@ export function TowerDefenseView({
       </div>
 
       {/* Main Layout */}
-      <div className="grid gap-4 lg:grid-cols-[1fr_290px]">
+      <div className="grid gap-4 lg:grid-cols-[1fr_296px]">
         {/* Canvas Container */}
         <div className="space-y-3">
-          <div className="glass-panel overflow-hidden rounded-2xl border border-slate-700/70 p-2">
+          <div className="glass-panel relative overflow-hidden rounded-2xl border border-slate-700/70 p-2">
             <canvas
               ref={canvasRef}
               width={WORLD_WIDTH}
@@ -313,11 +349,30 @@ export function TowerDefenseView({
               onPointerMove={(e) => engineRef.current?.handlePointerMove(e.clientX, e.clientY)}
               onPointerLeave={() => engineRef.current?.handlePointerLeave()}
               onClick={(e) => engineRef.current?.handlePointerClick(e.clientX, e.clientY)}
-              className="block w-full aspect-[12/7] cursor-crosshair rounded-xl touch-none"
+              className="block aspect-[12/7] w-full cursor-crosshair rounded-xl touch-none"
             />
+
+            {snap.paused && !activeQuiz && !snap.gameOver && (
+              <div className="absolute inset-2 flex items-center justify-center rounded-xl bg-slate-950/65 backdrop-blur-[2px]">
+                <div className="rounded-2xl border border-slate-700 bg-slate-900/95 px-6 py-4 text-center shadow-2xl">
+                  <p className="font-display text-lg font-bold text-white">Game Paused</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Place towers, upgrade, or earn quiz gold while paused.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.setPaused(false)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-sky-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-sky-300 cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Resume (Space)
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Action Bar under canvas */}
+          {/* Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -326,7 +381,7 @@ export function TowerDefenseView({
                 className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-950/40 transition hover:bg-amber-300 active:scale-[0.98] cursor-pointer"
               >
                 <Sparkles className="h-4 w-4" />
-                Earn Gold (Quiz)
+                Earn Gold (+{nextGoldPreview}g)
                 <span className="rounded bg-slate-950/20 px-1.5 py-0.5 font-mono text-[11px]">
                   Q
                 </span>
@@ -347,20 +402,45 @@ export function TowerDefenseView({
               </button>
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <span>
-                Wave: <strong className="text-slate-200">{snap.waveLabel}</strong>
-              </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+              {nextWaveDef ? (
+                <span>
+                  Next ({nextWaveDef.isBossWave ? 'BOSS' : `W${nextWaveDef.wave}`}):{' '}
+                  <strong className={nextWaveDef.isBossWave ? 'text-amber-300' : 'text-slate-200'}>
+                    {nextWaveSummary}
+                  </strong>
+                </span>
+              ) : (
+                <span>
+                  Wave: <strong className="text-slate-200">{snap.waveLabel}</strong>
+                </span>
+              )}
               <span>
                 Score: <strong className="font-mono text-amber-300">{snap.score}</strong>
               </span>
             </div>
           </div>
+
+          {/* Compact Enemy Legend */}
+          <div className="flex flex-wrap items-center gap-4 px-1 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Scout
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rotate-45 bg-orange-500" /> Sprinter (fast)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-xs bg-slate-400" /> Ironclad (armoured)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-full border border-yellow-200 bg-yellow-500" /> Boss
+              (Waves 3, 6, 9, 10)
+            </span>
+          </div>
         </div>
 
         {/* Right Side Control Panel */}
         <aside className="space-y-3">
-          {/* Build Towers */}
           <div className="glass-panel rounded-2xl p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Build Towers
@@ -376,7 +456,7 @@ export function TowerDefenseView({
                     onClick={() => handleSelectBuild(tower.kind)}
                     className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
                       isActive
-                        ? 'border-white/70 bg-slate-800/95 shadow-md'
+                        ? 'border-white/75 bg-slate-800/95 shadow-md'
                         : 'border-slate-800 bg-slate-950/50 hover:border-slate-600'
                     }`}
                   >
@@ -405,17 +485,31 @@ export function TowerDefenseView({
             </div>
           </div>
 
-          {/* Selected Tower Inspector */}
           {snap.selectedTower && selSpec ? (
-            <div className="glass-panel rounded-2xl border border-amber-400/35 p-4 animate-pop-in">
+            <div className="glass-panel animate-pop-in rounded-2xl border border-amber-400/35 p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-display text-sm font-bold text-white">
                     {selSpec.name} · Lv {snap.selectedTower.level}
                   </p>
-                  <p className="text-[11px] text-slate-400">
-                    DMG {snap.selectedTower.damage} · RNG {snap.selectedTower.range} ·{' '}
-                    {snap.selectedTower.kills} kills
+                  <p className="mt-0.5 text-[11px] text-slate-300">
+                    DMG{' '}
+                    <strong className="font-mono text-white">
+                      {snap.selectedTower.damage}
+                      {snap.selectedTower.nextDamage !== null && (
+                        <span className="text-emerald-300"> → {snap.selectedTower.nextDamage}</span>
+                      )}
+                    </strong>{' '}
+                    · RNG{' '}
+                    <strong className="font-mono text-white">
+                      {snap.selectedTower.range}
+                      {snap.selectedTower.nextRange !== null && (
+                        <span className="text-sky-300"> → {snap.selectedTower.nextRange}</span>
+                      )}
+                    </strong>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {snap.selectedTower.kills} enemies defeated
                   </p>
                 </div>
                 <span
@@ -459,27 +553,26 @@ export function TowerDefenseView({
                 <li>
                   • Click dark grid tiles to place a turret (<kbd className="font-mono text-slate-200">1–3</kbd>)
                 </li>
-                <li>• Click a placed turret to upgrade or sell</li>
+                <li>• Click any placed turret to upgrade or sell</li>
                 <li>
                   • Press <kbd className="font-mono text-slate-200">Q</kbd> anytime to pause &amp; earn quiz gold
                 </li>
-                <li>• Boss waves (3, 6, 9, 10) prioritize Weak Spots!</li>
+                <li>• Boss waves (3, 6, 9, 10) prioritise Weak Spots!</li>
               </ul>
             </div>
           )}
 
-          {/* Live Quiz Stats */}
           <div className="glass-panel rounded-2xl p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-400">Quiz This Run</span>
               <span className="font-mono font-bold text-emerald-300">
-                {statsRef.current.correct}/{statsRef.current.answered}
+                {quizUiStats.correct}/{quizUiStats.answered}
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-400">Current Streak</span>
               <span className="font-mono font-bold text-orange-300">
-                {statsRef.current.streak} (max {statsRef.current.maxStreak})
+                {quizUiStats.streak} (max {quizUiStats.maxStreak})
               </span>
             </div>
           </div>
@@ -489,7 +582,7 @@ export function TowerDefenseView({
       {activeQuiz && (
         <QuizModal
           question={activeQuiz}
-          streak={statsRef.current.streak}
+          streak={quizUiStats.streak}
           title={snap.isBossWave ? 'Weak-Spot Boss Quiz' : 'Bastion Gold Quiz'}
           goldPreview={nextGoldPreview}
           onAnswered={(ok) => handleQuizAnswered(ok)}

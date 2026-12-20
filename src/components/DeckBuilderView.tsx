@@ -9,8 +9,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { CustomDeck, GameModeId, GradeId, SubjectId } from '../types';
-import { GRADES, SUBJECTS, SUBJECT_MAP } from '../config/subjects';
+import type { CustomDeck, GameModeId, SubjectId, YearTierId } from '../types';
+import { SUBJECTS, SUBJECT_MAP, YEAR_TIERS, YEAR_TIER_MAP } from '../config/subjects';
 import {
   buildCustomDeck,
   encodeDeckToShareUrl,
@@ -35,7 +35,7 @@ export function DeckBuilderView({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [subject, setSubject] = useState<SubjectId>('science');
-  const [grade, setGrade] = useState<GradeId>('9-10');
+  const [yearTier, setYearTier] = useState<YearTierId>('y10-11');
   const [rawText, setRawText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -45,7 +45,13 @@ export function DeckBuilderView({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg('');
-    const { deck, errors: parseErrors } = buildCustomDeck(name, description, subject, grade, rawText);
+    const { deck, errors: parseErrors } = buildCustomDeck(
+      name,
+      description,
+      subject,
+      yearTier,
+      rawText
+    );
     if (!deck) {
       setErrors(parseErrors);
       return;
@@ -103,8 +109,8 @@ export function DeckBuilderView({
             Custom Class Decks
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Create offline question packs from notes or CSV—no login, no server, no AI key needed.
-            Share any deck with classmates using a single URL link.
+            Build offline study packs from Cambridge revision notes or CSV—no login, server, or AI
+            key needed. Share any deck with classmates via a single URL link.
           </p>
         </div>
 
@@ -126,8 +132,7 @@ export function DeckBuilderView({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        {/* Builder Form */}
-        <form onSubmit={handleCreate} className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <form onSubmit={handleCreate} className="glass-panel space-y-4 rounded-3xl p-5 sm:p-6">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-300">Deck Name</label>
@@ -135,7 +140,7 @@ export function DeckBuilderView({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Chapter 4 Biology Review"
+                placeholder="e.g., IGCSE 0620 Organic Chemistry"
                 className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
               />
             </div>
@@ -169,15 +174,17 @@ export function DeckBuilderView({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">Grade Tag</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">
+                Cambridge Year Level
+              </label>
               <select
-                value={grade}
-                onChange={(e) => setGrade(e.target.value as GradeId)}
+                value={yearTier}
+                onChange={(e) => setYearTier(e.target.value as YearTierId)}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
               >
-                {GRADES.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.label}
+                {YEAR_TIERS.map((tier) => (
+                  <option key={tier.id} value={tier.id}>
+                    {tier.label} · {tier.pathwayName}
                   </option>
                 ))}
               </select>
@@ -193,7 +200,7 @@ export function DeckBuilderView({
                 type="button"
                 onClick={() => {
                   setRawText(SAMPLE_DECK_TEXT);
-                  if (!name) setName('Mixed Study Sample Pack');
+                  if (!name) setName('Cambridge IGCSE Revision Sample');
                 }}
                 className="text-xs font-semibold text-sky-400 hover:text-sky-300 cursor-pointer"
               >
@@ -213,7 +220,7 @@ export function DeckBuilderView({
           </div>
 
           {errors.length > 0 && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200 space-y-1">
+            <div className="space-y-1 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
               {errors.map((err, i) => (
                 <p key={i}>• {err}</p>
               ))}
@@ -235,7 +242,6 @@ export function DeckBuilderView({
           </button>
         </form>
 
-        {/* Saved Decks List */}
         <div className="space-y-3">
           <h2 className="font-display text-lg font-bold text-white">
             Saved Decks ({decks.length})
@@ -245,21 +251,22 @@ export function DeckBuilderView({
             <div className="glass-panel rounded-3xl border-dashed border-slate-700 p-8 text-center">
               <p className="text-sm font-semibold text-slate-300">No custom decks yet</p>
               <p className="mt-1 text-xs text-slate-500">
-                Click &ldquo;Load Sample Format&rdquo; to try creating a shareable quiz pack in
-                seconds!
+                Click &ldquo;Load Sample Format&rdquo; to create a shareable Cambridge revision
+                pack in seconds!
               </p>
             </div>
           ) : (
             decks.map((deck) => {
               const sMeta = SUBJECT_MAP[deck.subject];
+              const yMeta = YEAR_TIER_MAP[deck.yearTier];
               return (
-                <div key={deck.id} className="glass-panel rounded-2xl p-4 space-y-3">
+                <div key={deck.id} className="glass-panel space-y-3 rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span
                         className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${sMeta.badgeClass}`}
                       >
-                        {sMeta.shortName} · G{deck.grade}
+                        {sMeta.shortName} · {yMeta.shortLabel}
                       </span>
                       <h3 className="font-display mt-1.5 text-base font-bold text-white">
                         {deck.name}
@@ -282,7 +289,7 @@ export function DeckBuilderView({
                     <button
                       type="button"
                       onClick={() => onPlayDeck(deck, 'tower-defense')}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-sky-500/20 px-3 py-2 text-xs font-bold text-sky-200 border border-sky-400/30 transition hover:bg-sky-500/30 cursor-pointer"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-sky-400/30 bg-sky-500/20 px-3 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/30 cursor-pointer"
                     >
                       <Shield className="h-3.5 w-3.5" />
                       Bastion TD
@@ -290,7 +297,7 @@ export function DeckBuilderView({
                     <button
                       type="button"
                       onClick={() => onPlayDeck(deck, 'boss-rush')}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-violet-500/20 px-3 py-2 text-xs font-bold text-violet-200 border border-violet-400/30 transition hover:bg-violet-500/30 cursor-pointer"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-violet-400/30 bg-violet-500/20 px-3 py-2 text-xs font-bold text-violet-200 transition hover:bg-violet-500/30 cursor-pointer"
                     >
                       <Swords className="h-3.5 w-3.5" />
                       Boss Rush

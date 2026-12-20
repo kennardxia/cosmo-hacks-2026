@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BookMarked,
   CheckCircle2,
   Coins,
   Flame,
@@ -73,33 +74,37 @@ export function QuizModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="animate-pop-in w-full max-w-xl rounded-2xl border border-slate-700/80 bg-[#0F172A] shadow-2xl shadow-black/60">
+      <div className="animate-pop-in w-full max-w-xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0F172A] shadow-2xl shadow-black/70">
         {/* Top bar */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/40 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300 border border-amber-400/25">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
               <Sparkles className="h-3.5 w-3.5" />
               {title}
             </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-300">
+              <BookMarked className="h-3 w-3" />
+              {question.source.topic}
+            </span>
             {question.isWeakSpot && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 border border-rose-400/30">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Weak Spot
               </span>
             )}
             {streak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2.5 py-1 text-xs font-semibold text-orange-300 border border-orange-400/25">
+              <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/25 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold text-orange-300">
                 <Flame className="h-3.5 w-3.5" />
-                {streak} streak
+                {streak}
               </span>
             )}
             {goldPreview !== undefined && !answered && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-200/80">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200/90">
                 <Coins className="h-3.5 w-3.5 text-amber-400" />+{goldPreview}g
               </span>
             )}
@@ -108,7 +113,7 @@ export function QuizModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
               aria-label="Close quiz"
             >
               <X className="h-4 w-4" />
@@ -128,12 +133,12 @@ export function QuizModal({
               const isRight = idx === question.correctIndex;
 
               let btnClass =
-                'border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-sky-400/60 hover:bg-slate-800/90';
+                'border-slate-700/80 bg-slate-900/85 text-slate-200 hover:border-sky-400/60 hover:bg-slate-800/95';
               if (answered) {
                 if (isRight) {
-                  btnClass = 'border-emerald-400/80 bg-emerald-500/15 text-emerald-100';
+                  btnClass = 'border-emerald-400/85 bg-emerald-500/15 text-emerald-100';
                 } else if (isPicked && !isRight) {
-                  btnClass = 'border-rose-400/80 bg-rose-500/15 text-rose-100';
+                  btnClass = 'border-rose-400/85 bg-rose-500/15 text-rose-100';
                 } else {
                   btnClass = 'border-slate-800 bg-slate-900/40 text-slate-500';
                 }
@@ -149,7 +154,7 @@ export function QuizModal({
                     answered ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
                   }`}
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-950/60 font-mono text-xs font-bold text-slate-300 border border-slate-700/60">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-950/70 font-mono text-xs font-bold text-slate-300">
                     {OPTION_KEYS[idx]}
                   </span>
                   <span className="flex-1">{opt}</span>
@@ -160,7 +165,6 @@ export function QuizModal({
             })}
           </div>
 
-          {/* Feedback */}
           {answered && (
             <div
               className={`animate-pop-in mt-5 rounded-xl border p-4 ${
@@ -195,7 +199,7 @@ export function QuizModal({
 
           {!answered && (
             <p className="mt-4 text-center text-xs text-slate-500">
-              Tip: Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">A–D</kbd> or{' '}
+              Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">A–D</kbd> or{' '}
               <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">1–4</kbd> to answer quickly
             </p>
           )}

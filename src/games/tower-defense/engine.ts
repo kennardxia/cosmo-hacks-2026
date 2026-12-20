@@ -134,6 +134,8 @@ export interface TdSnapshot {
     sellValue: number;
     damage: number;
     range: number;
+    nextDamage: number | null;
+    nextRange: number | null;
   } | null;
 }
 
@@ -791,6 +793,7 @@ export class TowerDefenseEngine {
       ? (() => {
           const spec = TOWER_SPECS[sel.kind];
           const stats = spec.levels[sel.level - 1];
+          const nextStats = sel.level === 1 ? spec.levels[1] : sel.level === 2 ? spec.levels[2] : null;
           return {
             id: sel.id,
             kind: sel.kind,
@@ -800,6 +803,8 @@ export class TowerDefenseEngine {
             sellValue: Math.round(sel.totalSpent * 0.7),
             damage: stats.damage,
             range: stats.range,
+            nextDamage: nextStats ? nextStats.damage : null,
+            nextRange: nextStats ? nextStats.range : null,
           };
         })()
       : null;

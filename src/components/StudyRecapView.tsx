@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  BookMarked,
   CheckCircle2,
   Coins,
   Flame,
@@ -31,7 +32,6 @@ export function StudyRecapView({
   const otherMode: GameModeId =
     session.game === 'tower-defense' ? 'boss-rush' : 'tower-defense';
 
-  // Deduplicate missed questions for tidy study recap
   const uniqueMissed = Array.from(
     new Map(session.missed.map((q) => [q.id, q])).values()
   );
@@ -43,7 +43,6 @@ export function StudyRecapView({
           session.victory ? 'border-emerald-400/35' : 'border-rose-400/35'
         }`}
       >
-        {/* Header banner */}
         <div
           className={`px-6 py-8 text-center sm:px-8 ${
             session.victory
@@ -71,11 +70,10 @@ export function StudyRecapView({
               ? session.game === 'tower-defense'
                 ? `You defended all ${session.totalWaves} waves and mastered the bastion!`
                 : `You defeated ${session.bossName ?? subjectMeta.bossName} with ${session.timeRemaining ?? 0}s to spare!`
-              : 'Every missed question has been added to your Weak-Spot Queue for smarter retries.'}
+              : 'Every missed Cambridge concept has been added to your Weak-Spot Queue for smarter retries.'}
           </p>
         </div>
 
-        {/* Stat pills */}
         <div className="grid grid-cols-2 gap-3 px-6 pb-6 sm:grid-cols-4 sm:px-8">
           <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5 text-center">
             <p className="text-xs font-medium text-slate-400">Score</p>
@@ -123,7 +121,6 @@ export function StudyRecapView({
           </div>
         </div>
 
-        {/* Study Recap: Missed questions */}
         <div className="border-t border-slate-800 px-6 py-6 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-2 text-lg font-bold text-white">
@@ -141,7 +138,7 @@ export function StudyRecapView({
               )}
             </h2>
             {session.newlyMasteredIds.length > 0 && (
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-400/25">
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
                 {session.newlyMasteredIds.length} Weak Spot(s) Mastered
               </span>
             )}
@@ -154,6 +151,10 @@ export function StudyRecapView({
                   key={q.id}
                   className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4"
                 >
+                  <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                    <BookMarked className="h-3 w-3" />
+                    {q.topic}
+                  </span>
                   <p className="font-semibold text-slate-100">{q.question}</p>
                   <p className="mt-1.5 text-sm font-medium text-emerald-300">
                     Answer: {q.options[q.answerIndex]}
@@ -164,17 +165,17 @@ export function StudyRecapView({
             </div>
           ) : (
             <p className="mt-2 text-sm text-slate-400">
-              You answered every question correctly during this session. Try a higher grade level or switch subjects to keep pushing your mastery!
+              You answered every Cambridge question accurately during this run. Step up to the next
+              Year tier or challenge another subject!
             </p>
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex flex-wrap gap-3 border-t border-slate-800 bg-slate-950/40 px-6 py-5 sm:px-8">
           <button
             type="button"
             onClick={() => onPlayAgain(session.game)}
-            className="inline-flex flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
+            className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             Play Again
@@ -184,7 +185,7 @@ export function StudyRecapView({
             <button
               type="button"
               onClick={onRetryWeakSpots}
-              className="inline-flex flex-1 min-w-[160px] items-center justify-center gap-2 rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-bold text-rose-200 border border-rose-400/35 transition hover:bg-rose-500/30 cursor-pointer"
+              className="inline-flex min-w-[160px] flex-1 items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/20 px-4 py-3 text-sm font-bold text-rose-200 transition hover:bg-rose-500/30 cursor-pointer"
             >
               <AlertTriangle className="h-4 w-4" />
               Retry Weak Spots
@@ -194,7 +195,7 @@ export function StudyRecapView({
           <button
             type="button"
             onClick={() => onPlayAgain(otherMode)}
-            className="inline-flex flex-1 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 py-3 text-sm font-bold text-slate-100 border border-slate-700 transition hover:bg-slate-700 cursor-pointer"
+            className="inline-flex min-w-[150px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm font-bold text-slate-100 transition hover:bg-slate-700 cursor-pointer"
           >
             {otherMode === 'tower-defense' ? (
               <Shield className="h-4 w-4 text-sky-400" />

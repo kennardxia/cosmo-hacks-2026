@@ -8,7 +8,7 @@ import type {
   GameSessionResult,
   PlayerProgress,
 } from './types';
-import { resolveActivePool, getAllQuestions } from './data';
+import { getAllQuestions, resolveActivePool } from './data';
 import {
   addCustomDeck,
   createDefaultProgress,
@@ -38,7 +38,7 @@ export default function App() {
   const [view, setView] = useState<AppView>('hub');
   const [selection, setSelection] = useState<ActiveSelection>({
     subject: 'math',
-    grade: '9-10',
+    yearTier: 'y10-11',
     customDeckId: null,
     weakSpotOnly: false,
   });
@@ -46,13 +46,11 @@ export default function App() {
   const [sharedDeckPrompt, setSharedDeckPrompt] = useState<CustomDeck | null>(null);
   const [showDisclosure, setShowDisclosure] = useState(false);
 
-  // Persist progress changes
   useEffect(() => {
     saveProgress(progress);
     sfx.setMuted(progress.muted);
   }, [progress]);
 
-  // Detect shared deck link (#deck=...) on load
   useEffect(() => {
     const deck = decodeDeckFromHash(window.location.hash);
     if (deck) {
@@ -65,7 +63,7 @@ export default function App() {
     setProgress((prev) => addCustomDeck(prev, sharedDeckPrompt));
     setSelection({
       subject: sharedDeckPrompt.subject,
-      grade: sharedDeckPrompt.grade,
+      yearTier: sharedDeckPrompt.yearTier,
       customDeckId: sharedDeckPrompt.id,
       weakSpotOnly: false,
     });
@@ -112,7 +110,7 @@ export default function App() {
     sfx.click();
     setSelection({
       subject: deck.subject,
-      grade: deck.grade,
+      yearTier: deck.yearTier,
       customDeckId: deck.id,
       weakSpotOnly: false,
     });
@@ -133,7 +131,7 @@ export default function App() {
 
   const activeResolved = resolveActivePool(
     selection.subject,
-    selection.grade,
+    selection.yearTier,
     selection.customDeckId,
     selection.weakSpotOnly,
     progress
@@ -155,7 +153,6 @@ export default function App() {
         onToggleMute={handleToggleMute}
       />
 
-      {/* Shared Deck Banner (from #deck= URL hash) */}
       {sharedDeckPrompt && (
         <div className="border-b border-amber-400/35 bg-amber-500/15 px-4 py-3">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
@@ -189,11 +186,15 @@ export default function App() {
         {view === 'hub' && (
           <HubView
             subject={selection.subject}
-            grade={selection.grade}
+            yearTier={selection.yearTier}
             customDeckId={selection.customDeckId}
             progress={progress}
-            onSelectSubject={(subject) => setSelection((p) => ({ ...p, subject, weakSpotOnly: false }))}
-            onSelectGrade={(grade) => setSelection((p) => ({ ...p, grade, weakSpotOnly: false }))}
+            onSelectSubject={(subject) =>
+              setSelection((p) => ({ ...p, subject, weakSpotOnly: false }))
+            }
+            onSelectYearTier={(yearTier) =>
+              setSelection((p) => ({ ...p, yearTier, weakSpotOnly: false }))
+            }
             onSelectCustomDeck={(customDeckId) =>
               setSelection((p) => ({ ...p, customDeckId, weakSpotOnly: false }))
             }
@@ -204,9 +205,9 @@ export default function App() {
 
         {view === 'tower-defense' && (
           <TowerDefenseView
-            key={`td-${selection.subject}-${selection.grade}-${selection.customDeckId ?? 'std'}-${selection.weakSpotOnly}`}
+            key={`td-${selection.subject}-${selection.yearTier}-${selection.customDeckId ?? 'std'}-${selection.weakSpotOnly}`}
             subject={selection.subject}
-            grade={selection.grade}
+            yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
             customDeckId={selection.customDeckId}
             weakSpotOnly={selection.weakSpotOnly}
@@ -220,9 +221,9 @@ export default function App() {
 
         {view === 'boss-rush' && (
           <BossRushView
-            key={`br-${selection.subject}-${selection.grade}-${selection.customDeckId ?? 'std'}-${selection.weakSpotOnly}`}
+            key={`br-${selection.subject}-${selection.yearTier}-${selection.customDeckId ?? 'std'}-${selection.weakSpotOnly}`}
             subject={selection.subject}
-            grade={selection.grade}
+            yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
             customDeckId={selection.customDeckId}
             weakSpotOnly={selection.weakSpotOnly}
@@ -259,9 +260,7 @@ export default function App() {
         {view === 'recap' && lastSession && (
           <StudyRecapView
             session={lastSession}
-            onPlayAgain={(mode) =>
-              setView(mode)
-            }
+            onPlayAgain={(mode) => setView(mode)}
             onRetryWeakSpots={() => handleLaunchGame('boss-rush', true)}
             onBackToHub={() => setView('hub')}
           />
@@ -271,8 +270,9 @@ export default function App() {
       <footer className="border-t border-slate-800/70 py-5 text-center text-xs text-slate-500">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
           <p>
-            StudyFort · Built for <strong className="text-slate-300">Cosmo Hacks 2026</strong>{' '}
-            (Middle &amp; High School Division)
+            StudyFort · Cambridge-Aligned Offline Study Hub · Built for{' '}
+            <strong className="text-slate-300">Cosmo Hacks 2026</strong> (Middle &amp; High School
+            Division)
           </p>
           <button
             type="button"
@@ -280,7 +280,7 @@ export default function App() {
             className="inline-flex items-center gap-1 text-slate-400 transition hover:text-amber-300 cursor-pointer"
           >
             <Info className="h-3.5 w-3.5" />
-            AI &amp; Credits Disclosure
+            AI &amp; Curriculum Disclosure
           </button>
         </div>
       </footer>
@@ -294,7 +294,7 @@ export default function App() {
           <div className="animate-pop-in w-full max-w-lg rounded-2xl border border-slate-700 bg-[#0F172A] p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-white">
-                AI Tools &amp; Credits Disclosure
+                AI, Curriculum &amp; Credits Disclosure
               </h2>
               <button
                 type="button"
@@ -311,11 +311,17 @@ export default function App() {
                 browser with zero external API keys or servers.
               </p>
               <p>
-                <strong>Development AI Disclosure:</strong> In accordance with Cosmo Hacks 2026
-                official rules, AI coding assistance was used during development for project
-                scaffolding, TypeScript UI/engine implementation, and drafting/reviewing question
-                explanations. Architecture, gameplay balancing, subject selection (English, Math,
-                Science, CS), testing, and rule compliance were directed and verified by the team.
+                <strong>Cambridge Curriculum Alignment:</strong> All 144 original practice questions
+                are written to align with official Cambridge Lower Secondary (0861/0862/0893/0860),
+                IGCSE (0500/0580/0654/0478), and AS &amp; A Level (9093/9709/9700-02/9618)
+                syllabuses and coursebooks. StudyFort is an independent student project and is not
+                affiliated with Cambridge Assessment International Education.
+              </p>
+              <p>
+                <strong>Development AI Disclosure:</strong> Per Cosmo Hacks 2026 rules, AI coding
+                assistance was used during development for scaffolding, UI/Canvas refinement, and
+                curriculum topic mapping. Product scope, verification, and balancing were directed
+                and checked by the participant.
               </p>
               <p>
                 <strong>Open-Source Libraries:</strong> React, Vite, TypeScript, Tailwind CSS,

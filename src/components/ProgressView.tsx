@@ -1,6 +1,15 @@
-import { AlertTriangle, BarChart3, Flame, RotateCcw, Shield, Swords, Trophy } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  BookMarked,
+  Flame,
+  RotateCcw,
+  Shield,
+  Swords,
+  Trophy,
+} from 'lucide-react';
 import type { GameModeId, PlayerProgress } from '../types';
-import { GRADES, SUBJECTS, SUBJECT_MAP } from '../config/subjects';
+import { SUBJECTS, SUBJECT_MAP, YEAR_TIERS, YEAR_TIER_MAP } from '../config/subjects';
 import { getAllQuestions, getBuiltInPool } from '../data';
 import { getPoolStats, getWeakSpotQuestions } from '../utils/storage';
 
@@ -23,21 +32,25 @@ export function ProgressView({
       : 0;
 
   const confirmReset = () => {
-    if (window.confirm('Reset all local mastery stats, streaks, and recent sessions? (Custom decks stay safe.)')) {
+    if (
+      window.confirm(
+        'Reset all local mastery stats, streaks, and recent runs? (Custom decks stay safe.)'
+      )
+    ) {
       onResetProgress();
     }
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10 space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display flex items-center gap-2 text-2xl font-bold text-white sm:text-3xl">
             <BarChart3 className="h-6 w-6 text-emerald-400" />
-            Mastery &amp; Progress
+            Cambridge Mastery &amp; Progress
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Stored 100% locally in your browser—track accuracy across all 4 subjects and conquer
+            Stored 100% locally in your browser—track syllabus mastery across Years 7–13 and conquer
             every Weak Spot.
           </p>
         </div>
@@ -88,19 +101,20 @@ export function ProgressView({
         </div>
       </div>
 
-      {/* Mastery Matrix: 4 Subjects x 3 Grades */}
+      {/* Mastery Matrix: 4 Subjects x 3 Cambridge Year Tiers */}
       <div className="glass-panel rounded-3xl p-5 sm:p-6">
         <h2 className="font-display mb-4 text-lg font-bold text-white">
-          Subject × Grade Mastery Matrix
+          Cambridge Subject × Year Mastery Matrix
         </h2>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-sm">
+          <table className="w-full min-w-[560px] border-separate border-spacing-y-2 text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-slate-500">
                 <th className="px-3 pb-1">Subject</th>
-                {GRADES.map((g) => (
-                  <th key={g.id} className="px-3 pb-1">
-                    {g.label}
+                {YEAR_TIERS.map((tier) => (
+                  <th key={tier.id} className="px-3 pb-1">
+                    {tier.label}{' '}
+                    <span className="font-normal text-slate-500">({tier.pathwayName})</span>
                   </th>
                 ))}
               </tr>
@@ -111,19 +125,22 @@ export function ProgressView({
                   <td className="rounded-l-xl bg-slate-950/60 px-3 py-3 font-bold text-white">
                     {s.name}
                   </td>
-                  {GRADES.map((g, gi) => {
-                    const stats = getPoolStats(getBuiltInPool(s.id, g.id), progress);
-                    const pct = stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
+                  {YEAR_TIERS.map((tier, ti) => {
+                    const stats = getPoolStats(getBuiltInPool(s.id, tier.id), progress);
+                    const pct =
+                      stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
+                    const code = s.syllabuses[tier.id].code;
                     return (
                       <td
-                        key={g.id}
+                        key={tier.id}
                         className={`bg-slate-950/60 px-3 py-3 ${
-                          gi === GRADES.length - 1 ? 'rounded-r-xl' : ''
+                          ti === YEAR_TIERS.length - 1 ? 'rounded-r-xl' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-mono font-bold text-slate-200">
-                            {stats.mastered}/{stats.total}
+                            {stats.mastered}/{stats.total}{' '}
+                            <span className="text-[10px] font-normal text-slate-500">({code})</span>
                           </span>
                           {stats.weakSpots > 0 ? (
                             <span className="font-mono text-[10px] text-rose-300">
@@ -180,22 +197,27 @@ export function ProgressView({
 
         {weakSpots.length === 0 ? (
           <p className="mt-3 text-sm text-slate-400">
-            Zero weak spots right now! Missed questions appear here and stay queued until you
-            answer them right twice in a row.
+            Zero weak spots right now! Missed Cambridge questions appear here and stay queued until
+            you answer them correctly twice in a row.
           </p>
         ) : (
           <div className="mt-4 space-y-2.5">
             {weakSpots.map((q) => {
               const stat = progress.questionStats[q.id];
               const sMeta = SUBJECT_MAP[q.subject];
+              const yMeta = YEAR_TIER_MAP[q.yearTier];
               return (
                 <div
                   key={q.id}
                   className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4"
                 >
-                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px]">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                     <span className={`rounded-full border px-2 py-0.5 font-bold ${sMeta.badgeClass}`}>
-                      {sMeta.shortName} · G{q.grade}
+                      {sMeta.shortName} · {yMeta.shortLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+                      <BookMarked className="h-3 w-3" />
+                      {q.topic}
                     </span>
                     <span className="font-mono text-slate-400">
                       Recovery streak: {stat?.streak ?? 0}/2

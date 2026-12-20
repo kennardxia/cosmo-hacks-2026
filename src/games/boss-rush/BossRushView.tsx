@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Atom,
+  BookMarked,
   BookOpen,
   Clock,
   Code2,
@@ -12,14 +13,20 @@ import {
   Swords,
   Zap,
 } from 'lucide-react';
-import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
-import { GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
+import type {
+  GameSessionResult,
+  PlayerProgress,
+  Question,
+  SubjectId,
+  YearTierId,
+} from '../../types';
+import { SUBJECT_MAP, YEAR_TIER_MAP } from '../../config/subjects';
 import { pickNextQuestion, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
 
 interface BossRushViewProps {
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
   deckTitle: string;
   customDeckId: string | null;
   weakSpotOnly: boolean;
@@ -37,6 +44,7 @@ interface BossRushViewProps {
 const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
 const MAX_PLAYER_HP = 5;
 const STARTING_TIME = 90;
+const CRIT_WINDOW_MS = 6000;
 
 interface DamagePopup {
   id: number;
@@ -46,7 +54,7 @@ interface DamagePopup {
 
 export function BossRushView({
   subject,
-  grade,
+  yearTier,
   deckTitle,
   customDeckId,
   weakSpotOnly,
@@ -57,8 +65,8 @@ export function BossRushView({
   onExit,
 }: BossRushViewProps) {
   const subjectMeta = SUBJECT_MAP[subject];
-  const gradeMeta = GRADE_MAP[grade];
-  const bossMaxHp = Math.round(1000 * gradeMeta.tierMultiplier);
+  const yearMeta = YEAR_TIER_MAP[yearTier];
+  const bossMaxHp = Math.round(1000 * yearMeta.tierMultiplier);
 
   const [bossHp, setBossHp] = useState(bossMaxHp);
   const [playerHp, setPlayerHp] = useState(MAX_PLAYER_HP);
@@ -73,6 +81,7 @@ export function BossRushView({
   const [playerHit, setPlayerHit] = useState(false);
   const [popups, setPopups] = useState<DamagePopup[]>([]);
   const [qStartTime, setQStartTime] = useState<number>(() => performance.now());
+  const [critPct, setCritPct] = useState(100);
 
   const recentIdsRef = useRef<string[]>([]);
   const missedRef = useRef<Question[]>([]);
@@ -106,7 +115,7 @@ export function BossRushView({
         id: `br_${Date.now().toString(36)}`,
         game: 'boss-rush',
         subject,
-        grade,
+        yearTier,
         deckTitle,
         customDeckId: customDeckId ?? undefined,
         weakSpotOnly,
@@ -122,10 +131,10 @@ export function BossRushView({
         timestamp: Date.now(),
       });
     },
-    [customDeckId, deckTitle, grade, onComplete, subject, subjectMeta.bossName, weakSpotOnly]
+    [customDeckId, deckTitle, onComplete, subject, subjectMeta.bossName, weakSpotOnly, yearTier]
   );
 
-  // Countdown timer (pauses gently while showing answer explanation)
+  // Main countdown timer
   useEffect(() => {
     if (finishedRef.current || selectedIdx !== null || timeLeft <= 0) return;
     const timer = window.setInterval(() => {
@@ -139,6 +148,17 @@ export function BossRushView({
       endSession(false, score, answeredCount, correctCount, maxStreak, 0);
     }
   }, [answeredCount, bossHp, correctCount, endSession, maxStreak, playerHp, score, timeLeft]);
+
+  // Smooth 6s Speed CRIT visual bar
+  useEffect(() => {
+    if (selectedIdx !== null || finishedRef.current) return;
+    const id = window.setInterval(() => {
+      const elapsed = performance.now() - qStartTime;
+      const pct = Math.max(0, Math.round(((CRIT_WINDOW_MS - elapsed) / CRIT_WINDOW_MS) * 100));
+      setCritPct(pct);
+    }, 80);
+    return () => window.clearInterval(id);
+  }, [qStartTime, selectedIdx]);
 
   const spawnPopup = (text: string, color: string) => {
     const id = popupIdRef.current++;
@@ -154,6 +174,7 @@ export function BossRushView({
     setCurrentQ(next);
     setSelectedIdx(null);
     setQStartTime(performance.now());
+    setCritPct(100);
   }, [pool, weakSpotOnly]);
 
   const handleChoose = useCallback(
@@ -161,7 +182,7 @@ export function BossRushView({
       if (selectedIdx !== null || finishedRef.current) return;
       setSelectedIdx(idx);
       const isCorrect = idx === currentQ.correctIndex;
-      const elapsedSec = (performance.now() - qStartTime) / 1000;
+      const elapsedMs = performance.now() - qStartTime;
       const nextAnswered = answeredCount + 1;
       setAnsweredCount(nextAnswered);
 
@@ -169,7 +190,7 @@ export function BossRushView({
         const nextStreak = streak + 1;
         const nextMaxStreak = Math.max(maxStreak, nextStreak);
         const nextCorrect = correctCount + 1;
-        const isSpeedCrit = elapsedSec <= 6;
+        const isSpeedCrit = elapsedMs <= CRIT_WINDOW_MS;
         const baseDmg = 135;
         const streakBonus = Math.min(nextStreak - 1, 5) * 28;
         const dmg = Math.round((baseDmg + streakBonus) * (isSpeedCrit ? 1.6 : 1));
@@ -237,7 +258,6 @@ export function BossRushView({
     ]
   );
 
-  // Keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (selectedIdx !== null) {
@@ -299,7 +319,7 @@ export function BossRushView({
           <div
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-sm font-bold ${
               timeDanger
-                ? 'border-rose-400/60 bg-rose-500/20 text-rose-200 animate-pulse'
+                ? 'animate-pulse border-rose-400/60 bg-rose-500/20 text-rose-200'
                 : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
             }`}
           >
@@ -325,15 +345,14 @@ export function BossRushView({
         </div>
       </div>
 
-      {/* Boss Arena Stage */}
+      {/* Boss Stage */}
       <div className="glass-panel relative overflow-hidden rounded-3xl border border-slate-700/70 p-6 sm:p-8">
         <div
-          className="pointer-events-none absolute -top-24 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full blur-3xl opacity-45"
+          className="pointer-events-none absolute -top-24 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full opacity-40 blur-3xl"
           style={{ backgroundColor: subjectMeta.bossColor }}
         />
 
         <div className="relative flex flex-col items-center text-center">
-          {/* Floating damage popups */}
           {popups.map((p) => (
             <div
               key={p.id}
@@ -344,7 +363,6 @@ export function BossRushView({
             </div>
           ))}
 
-          {/* Boss Avatar */}
           <div
             className={`flex h-24 w-24 items-center justify-center rounded-3xl border-2 shadow-2xl transition ${
               bossHit ? 'animate-shake scale-95 brightness-150' : 'animate-float-slow'
@@ -359,11 +377,10 @@ export function BossRushView({
           </div>
 
           <p className="mt-3 font-mono text-[11px] font-bold uppercase tracking-widest text-slate-400">
-            {subjectMeta.bossTitle} · {gradeMeta.label}
+            {subjectMeta.bossTitle} · {yearMeta.label} ({yearMeta.pathwayName})
           </p>
           <h2 className="font-display text-2xl font-bold text-white">{subjectMeta.bossName}</h2>
 
-          {/* Boss HP Bar */}
           <div className="mt-4 w-full max-w-md">
             <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
               <span className="text-slate-300">Boss HP</span>
@@ -371,7 +388,7 @@ export function BossRushView({
                 {bossHp} / {bossMaxHp} ({bossPct}%)
               </span>
             </div>
-            <div className="h-4 overflow-hidden rounded-full bg-slate-950/90 border border-slate-700/70 p-0.5">
+            <div className="h-4 overflow-hidden rounded-full border border-slate-700/70 bg-slate-950/90 p-0.5">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -382,92 +399,113 @@ export function BossRushView({
             </div>
           </div>
 
-          {/* Combo pill */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {streak >= 2 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-3 py-1 text-xs font-bold text-orange-300 border border-orange-400/35">
+              <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/35 bg-orange-500/20 px-3 py-1 text-xs font-bold text-orange-300">
                 <Flame className="h-3.5 w-3.5" />
-                {streak}x Combo Overdrive!
+                {streak}× Combo Overdrive!
               </span>
             )}
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-300 border border-slate-700">
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              Answer within 6s for 1.6× CRIT
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-300">
+              <Zap className={`h-3.5 w-3.5 ${critPct > 0 ? 'text-amber-400' : 'text-slate-500'}`} />
+              {critPct > 0 ? 'Speed CRIT Ready (1.6×)' : 'Normal Strike'}
             </span>
           </div>
         </div>
       </div>
 
       {/* Battle Question Card */}
-      <div className="glass-panel mt-5 rounded-3xl border border-slate-700/70 p-5 sm:p-6">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-300">
-            Round {answeredCount + (selectedIdx === null ? 1 : 0)}
-          </span>
-          {currentQ.isWeakSpot && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-300 border border-rose-400/30">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Weak Spot Strike
+      <div className="glass-panel mt-5 overflow-hidden rounded-3xl border border-slate-700/70">
+        {/* Speed CRIT depleting bar */}
+        <div className="h-1 w-full bg-slate-900">
+          <div
+            className="h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-75"
+            style={{ width: `${critPct}%` }}
+          />
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-300">
+              Round {answeredCount + (selectedIdx === null ? 1 : 0)}
             </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
+              <BookMarked className="h-3 w-3" />
+              {currentQ.source.topic}
+            </span>
+            {currentQ.isWeakSpot && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-300">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Weak Spot Strike
+              </span>
+            )}
+          </div>
+
+          <p className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
+            {currentQ.source.question}
+          </p>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {currentQ.options.map((opt, idx) => {
+              const isPicked = selectedIdx === idx;
+              const isRight = idx === currentQ.correctIndex;
+              let cls =
+                'border-slate-700/80 bg-slate-900/85 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800';
+              if (selectedIdx !== null) {
+                if (isRight) cls = 'border-emerald-400 bg-emerald-500/15 text-emerald-100';
+                else if (isPicked) cls = 'border-rose-400 bg-rose-500/15 text-rose-100';
+                else cls = 'border-slate-800 bg-slate-900/40 text-slate-500';
+              }
+
+              return (
+                <button
+                  key={`${currentQ.source.id}-${idx}`}
+                  type="button"
+                  disabled={selectedIdx !== null}
+                  onClick={() => handleChoose(idx)}
+                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${cls} ${
+                    selectedIdx === null ? 'cursor-pointer active:scale-[0.99]' : 'cursor-default'
+                  }`}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-950/70 font-mono text-xs font-bold text-slate-300">
+                    {OPTION_KEYS[idx]}
+                  </span>
+                  <span className="flex-1">{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedIdx !== null && bossHp > 0 && playerHp > 0 && (
+            <div className="animate-pop-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-950/70 p-4">
+              <p className="max-w-xl text-sm text-slate-200">
+                <strong
+                  className={
+                    selectedIdx === currentQ.correctIndex ? 'text-emerald-300' : 'text-rose-300'
+                  }
+                >
+                  {selectedIdx === currentQ.correctIndex ? 'Direct Hit! ' : 'Boss Counter! '}
+                </strong>
+                {currentQ.source.explanation}
+              </p>
+              <button
+                type="button"
+                onClick={advanceQuestion}
+                className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
+              >
+                Next Attack →
+              </button>
+            </div>
+          )}
+
+          {selectedIdx === null && (
+            <p className="mt-3 text-center text-[11px] text-slate-500">
+              Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">A–D</kbd>{' '}
+              or <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">1–4</kbd> ·{' '}
+              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">Enter</kbd> for next round
+            </p>
           )}
         </div>
-
-        <p className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
-          {currentQ.source.question}
-        </p>
-
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {currentQ.options.map((opt, idx) => {
-            const isPicked = selectedIdx === idx;
-            const isRight = idx === currentQ.correctIndex;
-            let cls =
-              'border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-amber-400/60 hover:bg-slate-800';
-            if (selectedIdx !== null) {
-              if (isRight) cls = 'border-emerald-400 bg-emerald-500/15 text-emerald-100';
-              else if (isPicked) cls = 'border-rose-400 bg-rose-500/15 text-rose-100';
-              else cls = 'border-slate-800 bg-slate-900/40 text-slate-500';
-            }
-
-            return (
-              <button
-                key={`${currentQ.source.id}-${idx}`}
-                type="button"
-                disabled={selectedIdx !== null}
-                onClick={() => handleChoose(idx)}
-                className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${cls} ${
-                  selectedIdx === null ? 'cursor-pointer active:scale-[0.99]' : 'cursor-default'
-                }`}
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-950/70 font-mono text-xs font-bold text-slate-300 border border-slate-700/70">
-                  {OPTION_KEYS[idx]}
-                </span>
-                <span className="flex-1">{opt}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {selectedIdx !== null && bossHp > 0 && playerHp > 0 && (
-          <div className="animate-pop-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-950/70 p-4">
-            <p className="max-w-xl text-sm text-slate-200">
-              <strong
-                className={
-                  selectedIdx === currentQ.correctIndex ? 'text-emerald-300' : 'text-rose-300'
-                }
-              >
-                {selectedIdx === currentQ.correctIndex ? 'Direct Hit! ' : 'Boss Counter! '}
-              </strong>
-              {currentQ.source.explanation}
-            </p>
-            <button
-              type="button"
-              onClick={advanceQuestion}
-              className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
-            >
-              Next Attack →
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
