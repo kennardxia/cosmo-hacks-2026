@@ -14,13 +14,27 @@ import {
   createCastleKeep,
   createCloudMesh,
   createLowPolyTree,
-  createMonsterMesh,
   createStylizedRenderer,
   disposeScene,
   flatMat,
   setupSunlitLighting,
 } from '../../three/sceneKit';
+import {
+  instantiateMonsterActor,
+  instantiateStaticModel,
+  preloadModels,
+  type AnimatedActor,
+  type ModelName,
+} from '../../three/assetLoader';
 import { sfx } from '../../utils/audio';
+
+export interface FloatingTextEvent {
+  id: number;
+  xPct: number;
+  yPct: number;
+  text: string;
+  color: string;
+}
 
 export interface SelectedTowerInfo {
   padIndex: number;
@@ -53,6 +67,7 @@ export interface Td3DSnapshot {
   paused: boolean;
   speed: 1 | 2;
   meteorCharges: number;
+  meteorProgress: number; // 0..2 crystals toward next meteor!
   meteorAiming: boolean;
   gameOver: boolean;
   victory: boolean;
@@ -88,8 +103,8 @@ interface EnemyInst {
   progress: number;
   slowTimer: number;
   slowFactor: number;
-  hitFlash: number;
-  group: THREE.Group;
+  actor: AnimatedActor;
+  hpBarGroup: THREE.Group;
   hpBarFg: THREE.Mesh;
 }
 
@@ -118,6 +133,13 @@ interface MeteorDrop {
   progress: number;
 }
 
+const TOWER_MODEL_MAP: Record<TowerKind, ModelName> = {
+  archer: 'tower_archer',
+  ice: 'tower_ice',
+  cannon: 'tower_cannon',
+  lightning: 'tower_lightning',
+};
+
 export class Td3DEngine {
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
@@ -128,11 +150,12 @@ export class Td3DEngine {
 
   private onSnap: (snap: Td3DSnapshot) => void;
   private onEnd: (snap: Td3DSnapshot) => void;
+  private onFloatText: (ev: FloatingTextEvent) => void;
 
   // Orbit Camera
-  private camYaw = 0.0;
-  private camPitch = 0.78;
-  private camDist = 26;
+  private camYaw = 0.08;
+  private camPitch = 0.74;
+  private camDist = 26.5;
   private rightDragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -141,11 +164,17 @@ export class Td3DEngine {
   // Raycasting & Interactive Visuals
   private raycaster = new THREE.Raycaster();
   private pointerNdc = new THREE.Vector2();
-  private padMeshes: THREE.Mesh[] = [];
+  private padHitTargets: THREE.Object3D[] = [];
   private groundPlane: THREE.Mesh;
   private hoverRing: THREE.Mesh;
   private rangeCircle: THREE.Mesh;
+  private rangeFill: THREE.Mesh;
   private meteorReticle: THREE.Mesh;
+
+  // Animated environment accents
+  private riverFoamStreaks: THREE.Mesh[] = [];
+  private miniIslands: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  private clouds: THREE.Group[] = [];
 
   // Game State
   private gold = STARTING_GOLD;
@@ -159,6 +188,7 @@ export class Td3DEngine {
   private buildKind: TowerKind = 'archer';
   private selectedPadIndex: number | null = null;
   private meteorCharges = 0;
+  private meteorProgress = 0;
   private meteorAiming = false;
   private gameOver = false;
   private victory = false;
@@ -168,10 +198,11 @@ export class Td3DEngine {
   private projectiles: ProjectileInst[] = [];
   private arcs: LightningArc[] = [];
   private meteors: MeteorDrop[] = [];
-  private clouds: THREE.Group[] = [];
   private spawnQueue: { kind: EnemyKind; delay: number }[] = [];
   private spawnTimer = 0;
   private nextEnemyId = 1;
+  private floatTextId = 1;
+  private disposed = false;
 
   private raf = 0;
   private lastTime = 0;
@@ -183,12 +214,14 @@ export class Td3DEngine {
     canvas: HTMLCanvasElement,
     biomeId: BiomeId,
     onSnap: (snap: Td3DSnapshot) => void,
-    onEnd: (snap: Td3DSnapshot) => void
+    onEnd: (snap: Td3DSnapshot) => void,
+    onFloatText: (ev: FloatingTextEvent) => void
   ) {
     this.canvas = canvas;
     this.biome = TD_BIOME_MAP[biomeId];
     this.onSnap = onSnap;
     this.onEnd = onEnd;
+    this.onFloatText = onFloatText;
 
     this.renderer = createStylizedRenderer(canvas);
     this.scene = new THREE.Scene();
@@ -197,28 +230,47 @@ export class Td3DEngine {
       skyMid: this.biome.skyMid,
       skyBottom: this.biome.skyBottom,
       fogColor: this.biome.fogColor,
-      fogDensity: 0.011,
-      sunPos: [18, 32, 16],
+      fogDensity: 0.0088,
+      sunPos: [20, 34, 18],
       shadowBounds: 26,
     });
 
-    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 160);
+    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 180);
     this.particles = new Particle3DSystem(this.scene);
 
-    this.groundPlane = this.buildWorldEnvironment();
+    // Preload all TD Sculta + BoneDry GLB assets asynchronously
+    void preloadModels([
+      'build_pedestal',
+      'tower_archer',
+      'tower_ice',
+      'tower_cannon',
+      'tower_lightning',
+      'castle_keep',
+      'spawn_portal',
+      'prop_tree_pine',
+      'prop_cactus',
+      'prop_rock',
+      'enemy_goblin',
+      'enemy_orc',
+      'enemy_knight',
+      'enemy_dragon',
+    ]);
 
-    // Hover ring + Range indicator + Meteor reticle
-    const ringGeo = new THREE.RingGeometry(0.95, 1.28, 24);
+    this.groundPlane = this.buildFloatingIslandWorld();
+
+    // Pulsing pedestal hover ring
+    const ringGeo = new THREE.RingGeometry(0.98, 1.32, 24);
     ringGeo.rotateX(-Math.PI / 2);
     this.hoverRing = new THREE.Mesh(
       ringGeo,
       new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
     );
-    this.hoverRing.position.y = 0.22;
+    this.hoverRing.position.y = 0.28;
     this.hoverRing.visible = false;
     this.scene.add(this.hoverRing);
 
-    const rangeGeo = new THREE.RingGeometry(0.94, 1.0, 40);
+    // 3D Tower Range Indicator (outline + soft inner tint)
+    const rangeGeo = new THREE.RingGeometry(0.95, 1.0, 48);
     rangeGeo.rotateX(-Math.PI / 2);
     this.rangeCircle = new THREE.Mesh(
       rangeGeo,
@@ -226,14 +278,30 @@ export class Td3DEngine {
         color: 0x38bdf8,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.72,
       })
     );
-    this.rangeCircle.position.y = 0.16;
+    this.rangeCircle.position.y = 0.2;
     this.rangeCircle.visible = false;
     this.scene.add(this.rangeCircle);
 
-    const metGeo = new THREE.RingGeometry(2.7, 3.2, 32);
+    const fillGeo = new THREE.CircleGeometry(0.95, 48);
+    fillGeo.rotateX(-Math.PI / 2);
+    this.rangeFill = new THREE.Mesh(
+      fillGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.13,
+      })
+    );
+    this.rangeFill.position.y = 0.19;
+    this.rangeFill.visible = false;
+    this.scene.add(this.rangeFill);
+
+    // 3D Orbital Meteor Reticle
+    const metGeo = new THREE.RingGeometry(4.5, 5.0, 36);
     metGeo.rotateX(-Math.PI / 2);
     this.meteorReticle = new THREE.Mesh(
       metGeo,
@@ -241,10 +309,10 @@ export class Td3DEngine {
         color: 0xef5b3b,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
       })
     );
-    this.meteorReticle.position.y = 0.25;
+    this.meteorReticle.position.y = 0.28;
     this.meteorReticle.visible = false;
     this.scene.add(this.meteorReticle);
 
@@ -256,206 +324,408 @@ export class Td3DEngine {
     this.emitSnap();
   }
 
-  private buildWorldEnvironment(): THREE.Mesh {
+  private emitFloatingText(worldPos: THREE.Vector3, text: string, color: string): void {
+    const projected = worldPos.clone().project(this.camera);
+    if (projected.z > 1) return;
+    const xPct = (projected.x * 0.5 + 0.5) * 100;
+    const yPct = (-projected.y * 0.5 + 0.5) * 100;
+    if (xPct < 2 || xPct > 98 || yPct < 4 || yPct > 96) return;
+    this.onFloatText({
+      id: this.floatTextId++,
+      xPct,
+      yPct,
+      text,
+      color,
+    });
+  }
+
+  private buildFloatingIslandWorld(): THREE.Mesh {
     const b = this.biome;
 
-    // Main sunlit 3D terrain slab
-    const slab = new THREE.Mesh(
-      new THREE.BoxGeometry(34, 2.2, 23),
+    // 1. Sculpted Floating Cliff-Edge Island (layered earth + tapered rocky crags!)
+    const topDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(34, 1.4, 23),
       flatMat(b.groundHex, { roughness: 0.85 })
     );
-    slab.position.y = -1.1;
-    slab.receiveShadow = true;
-    this.scene.add(slab);
+    topDeck.position.y = -0.7;
+    topDeck.receiveShadow = true;
+    this.scene.add(topDeck);
 
-    // Underside cliff rock
-    const cliff = new THREE.Mesh(
-      new THREE.BoxGeometry(32.8, 3.4, 21.8),
-      flatMat(b.cliffHex, { roughness: 0.95 })
+    // Sculpted cliff skirt layers tapering beneath the plateau
+    const cliffUpper = new THREE.Mesh(
+      new THREE.BoxGeometry(32.4, 2.2, 21.4),
+      flatMat(b.cliffHex, { roughness: 0.94 })
     );
-    cliff.position.y = -3.8;
-    this.scene.add(cliff);
+    cliffUpper.position.y = -2.45;
+    this.scene.add(cliffUpper);
 
-    // Optional sparkling river across valley
-    if (b.riverZ !== undefined) {
-      const river = new THREE.Mesh(
-        new THREE.BoxGeometry(34.2, 0.12, 2.4),
-        flatMat(b.waterHex, {
-          roughness: 0.18,
-          metalness: 0.15,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.22,
-        })
-      );
-      river.position.set(0, 0.02, b.riverZ);
-      this.scene.add(river);
+    const cliffMid = new THREE.Mesh(
+      new THREE.BoxGeometry(27.5, 2.6, 17.2),
+      flatMat(0x5d4936, { roughness: 0.96 })
+    );
+    cliffMid.position.y = -4.75;
+    this.scene.add(cliffMid);
+
+    // Jagged underside stalactite crags
+    const cragMat = flatMat(0x4a3b2c, { roughness: 0.98 });
+    const cragCoords: [number, number, number, number][] = [
+      [-10, -4, 4.6, 5.2],
+      [0, 0, 6.2, 7.2],
+      [10, 4, 4.4, 5.0],
+      [-8, 5, 3.8, 4.4],
+      [9, -5, 4.0, 4.8],
+    ];
+    for (const [cx, cz, r, h] of cragCoords) {
+      const crag = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), cragMat);
+      crag.rotation.x = Math.PI;
+      crag.position.set(cx, -6.0 - h * 0.35, cz);
+      this.scene.add(crag);
     }
 
-    // Winding 3D stone/dirt road segments
+    // Raised scenic rim hills around corners
+    const rimMat = flatMat(b.groundHex, { roughness: 0.82 });
+    for (const [hx, hz, rx, ry, rz] of [
+      [-15.5, -10.5, 3.2, 1.5, 2.4],
+      [15.5, -10.5, 3.4, 1.7, 2.5],
+      [-15.2, 10.2, 3.0, 1.3, 2.3],
+      [15.6, 10.4, 3.2, 1.5, 2.4],
+    ] as [number, number, number, number, number][]) {
+      const hill = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rimMat);
+      hill.scale.set(rx, ry, rz);
+      hill.position.set(hx, ry * 0.35, hz);
+      hill.receiveShadow = true;
+      hill.castShadow = true;
+      this.scene.add(hill);
+    }
+
+    // 2. Animated Flowing River with Shore Stones & Foam Streaks
+    if (b.riverZ !== undefined) {
+      const river = new THREE.Mesh(
+        new THREE.BoxGeometry(34.4, 0.14, 2.55),
+        flatMat(b.waterHex, {
+          roughness: 0.16,
+          metalness: 0.15,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.25,
+        })
+      );
+      river.position.set(0, 0.03, b.riverZ);
+      this.scene.add(river);
+
+      // Waterfall spilling off both floating edges!
+      for (const sideX of [-17.15, 17.15]) {
+        const fall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 12, 2.35),
+          flatMat(b.waterHex, { emissive: 0x0284c7, emissiveIntensity: 0.25, transparent: true, opacity: 0.88 })
+        );
+        fall.position.set(sideX, -6, b.riverZ);
+        this.scene.add(fall);
+      }
+
+      // Animated white foam streaks scrolling along the water
+      const foamMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.72,
+      });
+      for (let i = 0; i < 16; i++) {
+        const streak = new THREE.Mesh(new THREE.BoxGeometry(1.5 + (i % 3) * 0.7, 0.04, 0.18), foamMat);
+        streak.position.set(-16 + i * 2.2, 0.12, b.riverZ + ((i % 3) - 1) * 0.65);
+        this.scene.add(streak);
+        this.riverFoamStreaks.push(streak);
+      }
+
+      // Riverbank stones using InstancedMesh
+      const shoreGeo = new THREE.DodecahedronGeometry(0.32, 0);
+      const shoreMat = flatMat(0x94a3b8, { roughness: 0.9 });
+      const shoreInst = new THREE.InstancedMesh(shoreGeo, shoreMat, 48);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < 48; i++) {
+        const side = i % 2 === 0 ? -1.42 : 1.42;
+        dummy.position.set(-16 + (i / 48) * 32, 0.08, b.riverZ + side + (Math.sin(i * 3.1) * 0.18));
+        dummy.scale.set(0.7 + (i % 3) * 0.35, 0.45, 0.75 + (i % 2) * 0.3);
+        dummy.rotation.y = i * 1.1;
+        dummy.updateMatrix();
+        shoreInst.setMatrixAt(i, dummy.matrix);
+      }
+      this.scene.add(shoreInst);
+
+      // Timber arch bridges over river
+      const bridgeMat = flatMat(0x8c562b, { roughness: 0.85 });
+      const railMat = flatMat(0x633a1b);
+      for (const bx of [-7, 0, 7]) {
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 3.2), bridgeMat);
+        deck.position.set(bx, 0.18, 0);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        const rL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 3.1), railMat);
+        rL.position.set(bx - 1.05, 0.44, 0);
+        const rR = rL.clone();
+        rR.position.x = bx + 1.05;
+        this.scene.add(deck, rL, rR);
+      }
+    }
+
+    // 3. Winding 3D Road Segments + InstancedMesh Cobblestones & Grass Tufts!
     const roadMat = flatMat(b.roadHex, { roughness: 0.9 });
     const edgeMat = flatMat(b.roadEdgeHex, { roughness: 0.92 });
+    const cobblePositions: THREE.Vector3[] = [];
     for (let i = 0; i < b.path.length - 1; i++) {
       const a = b.path[i];
       const c = b.path[i + 1];
       const dx = c.x - a.x;
       const dz = c.z - a.z;
-      const len = Math.hypot(dx, dz) + 1.8;
+      const len = Math.hypot(dx, dz) + 1.85;
       const angle = Math.atan2(dx, dz);
 
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, len + 0.3), edgeMat);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, len + 0.32), edgeMat);
       edge.position.set((a.x + c.x) / 2, 0.04, (a.z + c.z) / 2);
       edge.rotation.y = angle;
       edge.receiveShadow = true;
       this.scene.add(edge);
 
-      const road = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, len), roadMat);
+      const road = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, len), roadMat);
       road.position.set((a.x + c.x) / 2, 0.06, (a.z + c.z) / 2);
       road.rotation.y = angle;
       road.receiveShadow = true;
       this.scene.add(road);
-    }
 
-    // Wooden bridges where path crosses riverZ = 0
-    if (b.riverZ !== undefined) {
-      const bridgeMat = flatMat(0x8c562b, { roughness: 0.85 });
-      for (const bx of [-7, 0, 7]) {
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 3.0), bridgeMat);
-        deck.position.set(bx, 0.16, 0);
-        deck.castShadow = true;
-        deck.receiveShadow = true;
-        this.scene.add(deck);
+      const steps = Math.max(2, Math.floor(len / 1.4));
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        cobblePositions.push(
+          new THREE.Vector3(
+            a.x + dx * t + Math.sin(s * 4.7 + i) * 0.55,
+            0.13,
+            a.z + dz * t + Math.cos(s * 3.9 + i) * 0.55
+          )
+        );
       }
     }
 
-    // Enemy Spawn Archway Gate at start of path
-    const startPt = b.path[0];
-    const portalGroup = new THREE.Group();
-    const pillarMat = flatMat(0x334155);
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.8, 0.65), pillarMat);
-    p1.position.set(0, 1.4, -1.1);
-    const p2 = p1.clone();
-    p2.position.z = 1.1;
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 3.0), flatMat(0x991b1b));
-    beam.position.set(0, 2.85, 0);
-    const glow = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 2.2, 1.8),
-      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 })
-    );
-    glow.position.set(0, 1.2, 0);
-    portalGroup.add(p1, p2, beam, glow);
-    portalGroup.position.set(startPt.x, 0, startPt.z);
-    this.scene.add(portalGroup);
-
-    // Friendly 3D Castle Keep at end of path
-    const endPt = b.path[b.path.length - 1];
-    const castle = createCastleKeep(0.82);
-    castle.position.set(endPt.x + 1.0, 0, endPt.z);
-    castle.rotation.y = -Math.PI / 2;
-    this.scene.add(castle);
-
-    // 12 Raised 3D Stone Build Pedestals
-    const padGeo = new THREE.CylinderGeometry(1.02, 1.18, 0.26, 8);
-    const padMat = flatMat(0xc4bba8, { roughness: 0.82 });
-    const runeMat = flatMat(0x64748b, { roughness: 0.7 });
-    b.buildPads.forEach((pad, idx) => {
-      const m = new THREE.Mesh(padGeo, padMat.clone());
-      m.position.set(pad.x, 0.13, pad.z);
-      m.receiveShadow = true;
-      m.castShadow = true;
-      m.userData = { padIndex: idx };
-      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.05, 8), runeMat);
-      inner.position.y = 0.14;
-      m.add(inner);
-      this.scene.add(m);
-      this.padMeshes.push(m);
-    });
-
-    // Stylized 3D Trees / Cacti
-    for (const [tx, tz, sc] of b.trees) {
-      const tree = createLowPolyTree(b.treeStyle, sc);
-      tree.position.set(tx, 0, tz);
-      tree.rotation.y = tx * 0.7;
-      this.scene.add(tree);
+    // InstancedMesh Cobblestones along the road
+    if (cobblePositions.length > 0) {
+      const cobGeo = new THREE.BoxGeometry(0.42, 0.05, 0.34);
+      const cobMat = flatMat(b.roadEdgeHex, { roughness: 0.92 });
+      const cobInst = new THREE.InstancedMesh(cobGeo, cobMat, cobblePositions.length);
+      const dummy = new THREE.Object3D();
+      cobblePositions.forEach((p, idx) => {
+        dummy.position.copy(p);
+        dummy.rotation.y = idx * 0.9;
+        dummy.scale.set(0.8 + (idx % 3) * 0.25, 1, 0.8 + (idx % 2) * 0.3);
+        dummy.updateMatrix();
+        cobInst.setMatrixAt(idx, dummy.matrix);
+      });
+      this.scene.add(cobInst);
     }
 
-    // Floating sunlit clouds
-    for (let i = 0; i < 6; i++) {
-      const cl = createCloudMesh(1.15 + (i % 3) * 0.35);
-      cl.position.set(-22 + i * 9, 10.5 + (i % 2) * 2.2, -16 - (i % 3) * 4);
+    // InstancedMesh Grass Tufts / Desert Pebbles / Snow Crystals across the island
+    const tuftCount = 110;
+    const tuftGeo =
+      b.id === 'gorge'
+        ? new THREE.DodecahedronGeometry(0.22, 0)
+        : new THREE.ConeGeometry(0.18, 0.44, 4);
+    const tuftColor =
+      b.id === 'valley' ? 0x3b8c2e : b.id === 'gorge' ? 0xb45309 : 0x93c5fd;
+    const tuftInst = new THREE.InstancedMesh(tuftGeo, flatMat(tuftColor), tuftCount);
+    const dummy = new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < tuftCount * 3 && placed < tuftCount; i++) {
+      const gx = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 30 - 15;
+      const gz = ((Math.cos(i * 78.233) * 19341.231) % 1) * 20 - 10;
+      const x = Math.max(-15.5, Math.min(15.5, gx));
+      const z = Math.max(-10, Math.min(10, gz));
+      if (b.riverZ !== undefined && Math.abs(z - b.riverZ) < 1.9) continue;
+      if (b.buildPads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue;
+      dummy.position.set(x, 0.18, z);
+      dummy.rotation.y = i * 1.7;
+      dummy.scale.setScalar(0.65 + (i % 4) * 0.22);
+      dummy.updateMatrix();
+      tuftInst.setMatrixAt(placed++, dummy.matrix);
+    }
+    tuftInst.count = placed;
+    this.scene.add(tuftInst);
+
+    // 4. Decorative Floating Mini-Islands around the main island
+    const miniCoords: [number, number, number, number][] = [
+      [-23, -2, -13, 2.4],
+      [23, 0.5, -12, 2.8],
+      [-22, -1.5, 11, 2.2],
+      [22.5, -1, 10.5, 2.5],
+    ];
+    miniCoords.forEach(([mx, my, mz, r], idx) => {
+      const mg = new THREE.Group();
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(r, r * 0.85, 0.7, 7),
+        flatMat(b.groundHex)
+      );
+      const bot = new THREE.Mesh(
+        new THREE.ConeGeometry(r * 0.85, r * 1.4, 7),
+        flatMat(b.cliffHex)
+      );
+      bot.rotation.x = Math.PI;
+      bot.position.y = -0.35 - r * 0.7;
+      const tr = createLowPolyTree(b.treeStyle, 0.85);
+      tr.position.y = 0.32;
+      mg.add(top, bot, tr);
+      mg.position.set(mx, my, mz);
+      this.scene.add(mg);
+      this.miniIslands.push({ group: mg, baseY: my, phase: idx * 1.6 });
+    });
+
+    // 5. Floating Clouds
+    for (let i = 0; i < 8; i++) {
+      const cl = createCloudMesh(1.25 + (i % 3) * 0.45);
+      cl.position.set(-28 + i * 9, 10.5 + (i % 3) * 2.2, -18 - (i % 3) * 4);
       this.scene.add(cl);
       this.clouds.push(cl);
     }
 
-    return slab;
-  }
+    // 6. 12 Clickable 3D Build Pedestal Hit Anchors (async swap to Sculta build_pedestal.glb!)
+    const fallbackPadGeo = new THREE.CylinderGeometry(1.04, 1.18, 0.26, 8);
+    const fallbackPadMat = flatMat(0xc4bba8, { roughness: 0.82 });
+    const padHolders: THREE.Group[] = [];
+    b.buildPads.forEach((pad, idx) => {
+      const holder = new THREE.Group();
+      holder.position.set(pad.x, 0, pad.z);
+      holder.userData = { padIndex: idx };
 
-  private buildTowerMesh(kind: TowerKind, level: 1 | 2 | 3): { group: THREE.Group; turret: THREE.Object3D } {
-    const group = new THREE.Group();
-    const stone = flatMat(0xd1c7b7);
-    const dark = flatMat(0x475569, { metalness: 0.35 });
-    const gold = flatMat(0xf5b731, { metalness: 0.45, roughness: 0.35 });
-    const spec = TOWER_SPECS[kind];
-    const acc = flatMat(spec.accentNum, {
-      emissive: kind === 'ice' || kind === 'lightning' ? spec.accentNum : 0x000000,
-      emissiveIntensity: 0.38,
+      const hit = new THREE.Mesh(fallbackPadGeo, fallbackPadMat);
+      hit.position.y = 0.13;
+      hit.receiveShadow = true;
+      hit.castShadow = true;
+      hit.userData = { padIndex: idx };
+      holder.add(hit);
+
+      this.scene.add(holder);
+      this.padHitTargets.push(holder);
+      padHolders.push(holder);
     });
 
-    // Base plinth scales slightly taller per level
-    const h = 1.05 + level * 0.34;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.88, h, 7), stone);
-    base.position.y = h / 2 + 0.24;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    group.add(base);
+    // 7. Async Load Sculta Architecture & Biome Props (.glb!)
+    void (async () => {
+      const startPt = b.path[0];
+      const endPt = b.path[b.path.length - 1];
+      const treeModel: ModelName = b.treeStyle === 'cactus' ? 'prop_cactus' : 'prop_tree_pine';
 
-    // Level crown bands
-    for (let lv = 1; lv < level; lv++) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.14, 7), gold);
-      band.position.y = 0.55 + lv * 0.44;
-      group.add(band);
-    }
+      const [castleGlb, portalGlb, pedGlb, treeGlb, rockGlb] = await Promise.all([
+        instantiateStaticModel('castle_keep', 5.2),
+        instantiateStaticModel('spawn_portal', 3.4),
+        instantiateStaticModel('build_pedestal', 0.3),
+        instantiateStaticModel(treeModel, 2.7),
+        instantiateStaticModel('prop_rock', 0.95),
+      ]);
+      if (this.disposed) return;
 
+      // Castle Keep at exit
+      const castle = castleGlb ?? createCastleKeep(0.84);
+      castle.position.set(endPt.x + 1.15, 0, endPt.z);
+      castle.rotation.y = -Math.PI / 2;
+      this.scene.add(castle);
+
+      // Spawn Portal at start
+      if (portalGlb) {
+        portalGlb.position.set(startPt.x - 0.3, 0, startPt.z);
+        this.scene.add(portalGlb);
+      }
+
+      // Swap pedestals to Sculta octagonal rune pedestals
+      if (pedGlb) {
+        padHolders.forEach((holder, idx) => {
+          holder.clear();
+          const p = pedGlb.clone(true);
+          p.traverse((o) => {
+            o.userData = { padIndex: idx };
+          });
+          holder.add(p);
+        });
+      }
+
+      // Biome Trees & Rocks
+      for (const [tx, tz, sc] of b.trees) {
+        const tree = treeGlb ? treeGlb.clone(true) : createLowPolyTree(b.treeStyle, sc);
+        if (treeGlb && b.treeStyle === 'snowpine') {
+          tree.traverse((obj) => {
+            const m = obj as THREE.Mesh;
+            if (m.isMesh && m.material instanceof THREE.MeshStandardMaterial) {
+              if (m.name.includes('leaf_3') || m.name.includes('tier_3')) {
+                m.material = m.material.clone();
+                m.material.color.setHex(0xe0f2fe);
+              }
+            }
+          });
+        }
+        tree.scale.setScalar(sc);
+        tree.position.set(tx, 0, tz);
+        tree.rotation.y = tx * 0.85;
+        this.scene.add(tree);
+      }
+
+      if (rockGlb) {
+        for (const [rx, rz, sc] of [
+          [-14.5, -9.2, 1.1],
+          [14.2, -9.4, 1.0],
+          [-14.6, 9.2, 0.95],
+          [11.8, 9.5, 1.05],
+        ] as [number, number, number][]) {
+          const rk = rockGlb.clone(true);
+          rk.scale.setScalar(sc);
+          rk.position.set(rx, 0, rz);
+          rk.rotation.y = rx;
+          this.scene.add(rk);
+        }
+      }
+    })();
+
+    return topDeck;
+  }
+
+  private buildTowerGroup(kind: TowerKind, level: 1 | 2 | 3): { group: THREE.Group; turret: THREE.Object3D } {
+    const group = new THREE.Group();
     const turret = new THREE.Group();
-    turret.position.y = h + 0.38;
+    turret.position.y = 0.28;
     group.add(turret);
 
-    if (kind === 'archer') {
-      const platform = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.26, 1.15), flatMat(0x8c562b));
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.85, 4), acc);
-      roof.position.y = 0.85;
-      roof.rotation.y = Math.PI / 4;
-      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.18), gold);
-      bow.position.set(0, 0.32, 0.38);
-      const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.85), dark);
-      bolt.position.set(0, 0.34, 0.28);
-      turret.add(platform, roof, bow, bolt);
-    } else if (kind === 'ice') {
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55 + level * 0.08, 0), acc);
-      crystal.position.y = 0.55;
-      crystal.scale.set(0.85, 1.45, 0.85);
-      crystal.castShadow = true;
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 6, 16), flatMat(0xe0f2fe));
-      halo.rotation.x = Math.PI / 2;
-      halo.position.y = 0.2;
-      turret.add(crystal, halo);
-    } else if (kind === 'cannon') {
-      const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.42, 8), dark);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.25, 8), dark);
-      barrel.rotation.x = Math.PI / 2 - 0.18;
-      barrel.position.set(0, 0.28, 0.45);
-      barrel.castShadow = true;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 6, 12), acc);
-      rim.position.set(0, 0.4, 1.05);
-      turret.add(mount, barrel, rim);
-    } else {
-      const coilBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 0.5, 8), dark);
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.08, 6, 14), gold);
-      ring1.rotation.x = Math.PI / 2;
-      ring1.position.y = 0.45;
-      const orb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38 + level * 0.06, 0), acc);
-      orb.position.y = 0.92;
-      turret.add(coilBase, ring1, orb);
+    // Golden tier base ring scaling with level 1 -> 2 -> 3
+    if (level >= 2) {
+      const goldBand = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.08, 6, 16),
+        flatMat(0xf5b731, { metalness: 0.65, roughness: 0.25, emissive: 0xb45309, emissiveIntensity: 0.25 })
+      );
+      goldBand.rotation.x = Math.PI / 2;
+      goldBand.position.y = 0.34;
+      group.add(goldBand);
     }
+    if (level === 3) {
+      const crownRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.07, 6, 16),
+        flatMat(TOWER_SPECS[kind].accentNum, {
+          emissive: TOWER_SPECS[kind].accentNum,
+          emissiveIntensity: 0.75,
+        })
+      );
+      crownRing.rotation.x = Math.PI / 2;
+      crownRing.position.y = 2.95;
+      turret.add(crownRing);
+    }
+
+    // Immediate crisp procedural placeholder swapped instantaneously to Sculta .glb!
+    const spec = TOWER_SPECS[kind];
+    const placeholder = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.85, 2.2, 8),
+      flatMat(spec.accentNum)
+    );
+    placeholder.position.y = 1.1;
+    turret.add(placeholder);
+
+    const targetH = 2.75 + (level - 1) * 0.42;
+    void instantiateStaticModel(TOWER_MODEL_MAP[kind], targetH).then((glb) => {
+      if (this.disposed || !glb) return;
+      turret.remove(placeholder);
+      placeholder.geometry.dispose();
+      (placeholder.material as THREE.Material).dispose();
+      turret.add(glb);
+    });
 
     return { group, turret };
   }
@@ -489,34 +759,31 @@ export class Td3DEngine {
 
     if (this.meteorAiming && this.meteorCharges > 0) {
       const hits = this.raycaster.intersectObject(this.groundPlane);
-      if (hits.length > 0) {
-        this.launchMeteorAt(hits[0].point);
-      }
+      if (hits.length > 0) this.launchMeteorAt(hits[0].point);
       return;
     }
 
-    const padHits = this.raycaster.intersectObjects(this.padMeshes, true);
+    const padHits = this.raycaster.intersectObjects(this.padHitTargets, true);
     if (padHits.length > 0) {
       let obj: THREE.Object3D | null = padHits[0].object;
       while (obj && obj.userData.padIndex === undefined) obj = obj.parent;
       if (obj && typeof obj.userData.padIndex === 'number') {
         this.handlePadClick(obj.userData.padIndex);
+        return;
       }
-    } else {
-      this.selectedPadIndex = null;
-      this.rangeCircle.visible = false;
-      this.emitSnap();
     }
+
+    this.selectedPadIndex = null;
+    this.setRangeVisual(null);
+    this.emitSnap();
   };
 
   private onPointerMove = (e: PointerEvent) => {
     if (this.rightDragging) {
-      const dx = e.clientX - this.lastPointerX;
-      const dy = e.clientY - this.lastPointerY;
+      this.camYaw -= (e.clientX - this.lastPointerX) * 0.008;
+      this.camPitch = Math.max(0.42, Math.min(1.22, this.camPitch + (e.clientY - this.lastPointerY) * 0.006));
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
-      this.camYaw -= dx * 0.008;
-      this.camPitch = Math.max(0.45, Math.min(1.22, this.camPitch + dy * 0.006));
       return;
     }
 
@@ -526,27 +793,40 @@ export class Td3DEngine {
       const hits = this.raycaster.intersectObject(this.groundPlane);
       if (hits.length > 0) {
         this.meteorReticle.visible = true;
-        this.meteorReticle.position.set(hits[0].point.x, 0.25, hits[0].point.z);
+        this.meteorReticle.position.set(hits[0].point.x, 0.28, hits[0].point.z);
       }
       this.hoverRing.visible = false;
+      this.canvas.style.cursor = 'crosshair';
       return;
     }
 
     this.meteorReticle.visible = false;
-    const padHits = this.raycaster.intersectObjects(this.padMeshes, true);
+    const padHits = this.raycaster.intersectObjects(this.padHitTargets, true);
     if (padHits.length > 0) {
       let obj: THREE.Object3D | null = padHits[0].object;
       while (obj && obj.userData.padIndex === undefined) obj = obj.parent;
       if (obj && typeof obj.userData.padIndex === 'number') {
         const pad = this.biome.buildPads[obj.userData.padIndex];
-        this.hoverRing.position.set(pad.x, 0.28, pad.z);
+        this.hoverRing.position.set(pad.x, 0.3, pad.z);
         this.hoverRing.visible = true;
+        // Preview range when hovering empty pedestal
+        if (this.selectedPadIndex === null) {
+          const existing = this.towers.find((t) => t.padIndex === obj!.userData.padIndex);
+          const rng = existing
+            ? TOWER_SPECS[existing.kind].levels[existing.level - 1].range
+            : TOWER_SPECS[this.buildKind].levels[0].range;
+          const col = existing
+            ? TOWER_SPECS[existing.kind].accentNum
+            : TOWER_SPECS[this.buildKind].accentNum;
+          this.setRangeVisual({ x: pad.x, z: pad.z, range: rng, color: col });
+        }
         this.canvas.style.cursor = 'pointer';
         return;
       }
     }
     this.hoverRing.visible = false;
-    this.canvas.style.cursor = this.meteorAiming ? 'crosshair' : 'default';
+    if (this.selectedPadIndex === null) this.setRangeVisual(null);
+    this.canvas.style.cursor = 'default';
   };
 
   private onPointerUp = () => {
@@ -555,17 +835,37 @@ export class Td3DEngine {
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    this.camDist = Math.max(16, Math.min(36, this.camDist + e.deltaY * 0.014));
+    this.camDist = Math.max(15.5, Math.min(37, this.camDist + e.deltaY * 0.015));
   };
+
+  private setRangeVisual(cfg: { x: number; z: number; range: number; color: number } | null): void {
+    if (!cfg) {
+      this.rangeCircle.visible = false;
+      this.rangeFill.visible = false;
+      return;
+    }
+    this.rangeCircle.position.set(cfg.x, 0.22, cfg.z);
+    this.rangeCircle.scale.setScalar(cfg.range);
+    (this.rangeCircle.material as THREE.MeshBasicMaterial).color.setHex(cfg.color);
+    this.rangeCircle.visible = true;
+
+    this.rangeFill.position.set(cfg.x, 0.21, cfg.z);
+    this.rangeFill.scale.setScalar(cfg.range);
+    (this.rangeFill.material as THREE.MeshBasicMaterial).color.setHex(cfg.color);
+    this.rangeFill.visible = true;
+  }
 
   private handlePadClick(padIndex: number): void {
     const existing = this.towers.find((t) => t.padIndex === padIndex);
     if (existing) {
       this.selectedPadIndex = padIndex;
       const stat = TOWER_SPECS[existing.kind].levels[existing.level - 1];
-      this.rangeCircle.position.set(existing.x, 0.22, existing.z);
-      this.rangeCircle.scale.setScalar(stat.range);
-      this.rangeCircle.visible = true;
+      this.setRangeVisual({
+        x: existing.x,
+        z: existing.z,
+        range: stat.range,
+        color: TOWER_SPECS[existing.kind].accentNum,
+      });
       sfx.click();
       this.emitSnap();
       return;
@@ -574,11 +874,13 @@ export class Td3DEngine {
     const spec = TOWER_SPECS[this.buildKind];
     if (this.gold < spec.cost) {
       sfx.wrong();
+      const pad = this.biome.buildPads[padIndex];
+      this.emitFloatingText(new THREE.Vector3(pad.x, 1.5, pad.z), `Need ${spec.cost}g!`, '#EF5B3B');
       return;
     }
 
     const pad = this.biome.buildPads[padIndex];
-    const { group, turret } = this.buildTowerMesh(this.buildKind, 1);
+    const { group, turret } = this.buildTowerGroup(this.buildKind, 1);
     group.position.set(pad.x, 0, pad.z);
     this.scene.add(group);
 
@@ -597,10 +899,9 @@ export class Td3DEngine {
       turret,
     });
     this.selectedPadIndex = padIndex;
-    this.rangeCircle.position.set(pad.x, 0.22, pad.z);
-    this.rangeCircle.scale.setScalar(spec.levels[0].range);
-    this.rangeCircle.visible = true;
-    this.particles.burst(new THREE.Vector3(pad.x, 0.8, pad.z), spec.accentNum, 14, 5, 0.8);
+    this.setRangeVisual({ x: pad.x, z: pad.z, range: spec.levels[0].range, color: spec.accentNum });
+    this.particles.burst(new THREE.Vector3(pad.x, 1.0, pad.z), spec.accentNum, 16, 5.5, 0.85);
+    this.emitFloatingText(new THREE.Vector3(pad.x, 2.2, pad.z), `-${spec.cost}g`, '#FFD97D');
     sfx.build();
     this.emitSnap();
   }
@@ -614,6 +915,8 @@ export class Td3DEngine {
     this.buildKind = kind;
     this.meteorAiming = false;
     this.meteorReticle.visible = false;
+    this.selectedPadIndex = null;
+    this.setRangeVisual(null);
     this.emitSnap();
   }
 
@@ -630,10 +933,10 @@ export class Td3DEngine {
     this.meteorAiming = false;
     this.meteorReticle.visible = false;
     const rock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(1.15, 0),
-      flatMat(0xf97316, { emissive: 0xdc2626, emissiveIntensity: 0.75 })
+      new THREE.DodecahedronGeometry(1.25, 0),
+      flatMat(0xf97316, { emissive: 0xdc2626, emissiveIntensity: 0.85 })
     );
-    rock.position.set(point.x - 5, 19, point.z - 4);
+    rock.position.set(point.x - 5.5, 20, point.z - 4.5);
     rock.castShadow = true;
     this.scene.add(rock);
     this.meteors.push({ mesh: rock, target: new THREE.Vector3(point.x, 0.3, point.z), progress: 0 });
@@ -656,15 +959,21 @@ export class Td3DEngine {
     t.level = (t.level + 1) as 2 | 3;
 
     this.scene.remove(t.group);
-    const rebuilt = this.buildTowerMesh(t.kind, t.level);
+    const rebuilt = this.buildTowerGroup(t.kind, t.level);
     rebuilt.group.position.set(t.x, 0, t.z);
     this.scene.add(rebuilt.group);
     t.group = rebuilt.group;
     t.turret = rebuilt.turret;
 
     const newStat = TOWER_SPECS[t.kind].levels[t.level - 1];
-    this.rangeCircle.scale.setScalar(newStat.range);
-    this.particles.burst(new THREE.Vector3(t.x, 1.8, t.z), 0xfde047, 18, 6.5, 0.9);
+    this.setRangeVisual({
+      x: t.x,
+      z: t.z,
+      range: newStat.range,
+      color: TOWER_SPECS[t.kind].accentNum,
+    });
+    this.particles.burst(new THREE.Vector3(t.x, 2.0, t.z), 0xfde047, 20, 6.8, 0.95);
+    this.emitFloatingText(new THREE.Vector3(t.x, 3.0, t.z), `LV.${t.level}!`, '#FDE047');
     sfx.upgrade();
     this.emitSnap();
   }
@@ -689,8 +998,9 @@ export class Td3DEngine {
     this.scene.remove(t.group);
     this.towers.splice(idx, 1);
     this.selectedPadIndex = null;
-    this.rangeCircle.visible = false;
-    this.particles.burst(new THREE.Vector3(t.x, 0.8, t.z), 0xf5b731, 12, 5, 0.75);
+    this.setRangeVisual(null);
+    this.particles.burst(new THREE.Vector3(t.x, 0.9, t.z), 0xf5b731, 14, 5, 0.8);
+    this.emitFloatingText(new THREE.Vector3(t.x, 1.8, t.z), `+${refund}g`, '#FFD97D');
     sfx.coin();
     this.emitSnap();
   }
@@ -711,11 +1021,22 @@ export class Td3DEngine {
     this.emitSnap();
   }
 
-  addQuizReward(gold: number, pts: number, meteorEarned = false): void {
+  addQuizReward(gold: number, pts: number, isCorrect: boolean): { meteorEarned: boolean } {
     this.gold += gold;
     this.score += pts;
-    if (meteorEarned) this.meteorCharges += 1;
+    let meteorEarned = false;
+    if (isCorrect) {
+      this.meteorProgress += 1;
+      if (this.meteorProgress >= 3) {
+        this.meteorProgress = 0;
+        this.meteorCharges += 1;
+        meteorEarned = true;
+      }
+    } else {
+      this.meteorProgress = 0;
+    }
     this.emitSnap();
+    return { meteorEarned };
   }
 
   setQuizPaused(v: boolean): void {
@@ -737,70 +1058,131 @@ export class Td3DEngine {
     const base = ENEMY_STATS[kind];
     const waveScale = 1 + (this.wave - 1) * 0.16;
     const maxHp = Math.round(base.hp * waveScale);
-    const mesh = createMonsterMesh(kind);
     const p0 = this.biome.path[0];
-    mesh.position.set(p0.x, 0.12, p0.z);
 
-    // Floating 3D HP bar above enemy
-    const barY = kind === 'dragon' ? 3.2 : 2.25;
-    const barW = kind === 'dragon' ? 2.1 : 1.15;
-    const bg = new THREE.Mesh(
-      new THREE.PlaneGeometry(barW, 0.18),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-    );
-    bg.position.set(0, barY, 0);
-    const fg = new THREE.Mesh(
-      new THREE.PlaneGeometry(barW - 0.06, 0.12),
-      new THREE.MeshBasicMaterial({ color: kind === 'dragon' ? 0xf59e0b : 0x22c55e, side: THREE.DoubleSide })
-    );
-    fg.position.set(0, barY, 0.02);
-    mesh.add(bg, fg);
-    this.scene.add(mesh);
+    const modelChoice: 'enemy_goblin' | 'enemy_orc' | 'enemy_knight' | 'enemy_dragon' =
+      kind === 'dragon'
+        ? 'enemy_dragon'
+        : kind === 'orc'
+          ? 'enemy_orc'
+          : kind === 'knight'
+            ? 'enemy_knight'
+            : 'enemy_goblin';
 
-    this.enemies.push({
-      id: this.nextEnemyId++,
-      kind,
-      name: base.name,
-      hp: maxHp,
-      maxHp,
-      speed: base.speed,
-      reward: base.reward,
-      livesCost: base.livesCost,
-      pathIdx: 0,
-      x: p0.x,
-      z: p0.z,
-      progress: 0,
-      slowTimer: 0,
-      slowFactor: 1,
-      hitFlash: 0,
-      group: mesh,
-      hpBarFg: fg,
+    const heightMap: Record<EnemyKind, number> = {
+      goblin: 1.35,
+      skeleton: 1.5,
+      orc: 2.05,
+      knight: 1.9,
+      dragon: 2.4,
+    };
+
+    const colorMap: Record<EnemyKind, { p: number; a: number }> = {
+      goblin: { p: 0x65a30d, a: 0x854d0e },
+      skeleton: { p: 0xe2e8f0, a: 0x334155 },
+      orc: { p: 0x3f6212, a: 0x991b1b },
+      knight: { p: 0x475569, a: 0xf5b731 },
+      dragon: { p: 0xb91c1c, a: 0xf59e0b },
+    };
+
+    void instantiateMonsterActor(modelChoice, kind, {
+      targetHeight: heightMap[kind],
+      primaryHex: colorMap[kind].p,
+      accentHex: colorMap[kind].a,
+      defaultClip: kind === 'dragon' ? 'fly' : kind === 'goblin' || kind === 'skeleton' ? 'run' : 'walk',
+      keepOriginalMaterials: kind === 'dragon',
+    }).then((actor) => {
+      if (this.disposed || this.gameOver) {
+        actor.dispose();
+        return;
+      }
+
+      actor.group.position.set(p0.x, 0.12, p0.z);
+
+      // Billboarded Floating 3D HP Bar
+      const hpBarGroup = new THREE.Group();
+      const barY = kind === 'dragon' ? 3.5 : heightMap[kind] + 0.55;
+      const barW = kind === 'dragon' ? 2.3 : 1.15;
+      hpBarGroup.position.set(0, barY, 0);
+
+      const bg = new THREE.Mesh(
+        new THREE.PlaneGeometry(barW, 0.19),
+        new THREE.MeshBasicMaterial({ color: 0x0b141a, side: THREE.DoubleSide })
+      );
+      const fg = new THREE.Mesh(
+        new THREE.PlaneGeometry(barW - 0.06, 0.13),
+        new THREE.MeshBasicMaterial({
+          color: kind === 'dragon' ? 0xf59e0b : 0x22c55e,
+          side: THREE.DoubleSide,
+        })
+      );
+      fg.position.z = 0.02;
+      hpBarGroup.add(bg, fg);
+      actor.group.add(hpBarGroup);
+      this.scene.add(actor.group);
+
+      this.enemies.push({
+        id: this.nextEnemyId++,
+        kind,
+        name: base.name,
+        hp: maxHp,
+        maxHp,
+        speed: base.speed,
+        reward: base.reward,
+        livesCost: base.livesCost,
+        pathIdx: 0,
+        x: p0.x,
+        z: p0.z,
+        progress: 0,
+        slowTimer: 0,
+        slowFactor: 1,
+        actor,
+        hpBarGroup,
+        hpBarFg: fg,
+      });
     });
   }
 
-  private damageEnemy(enemy: EnemyInst, dmg: number, killerTower?: TowerInst): void {
+  private damageEnemy(enemy: EnemyInst, dmg: number, killerTower?: TowerInst, isMeteor = false): void {
     if (enemy.hp <= 0) return;
     enemy.hp -= dmg;
-    enemy.hitFlash = 0.12;
+    enemy.actor.flashHit(0.14);
     const ratio = Math.max(0.001, enemy.hp / enemy.maxHp);
     enemy.hpBarFg.scale.x = ratio;
+    if (ratio < 0.35) {
+      (enemy.hpBarFg.material as THREE.MeshBasicMaterial).color.setHex(0xef5b3b);
+    }
+
+    if (isMeteor || dmg >= 38) {
+      this.emitFloatingText(
+        new THREE.Vector3(enemy.x, 2.2, enemy.z),
+        isMeteor ? `METEOR -${dmg}` : `-${dmg}`,
+        isMeteor ? '#FF8A70' : '#FDE047'
+      );
+    }
 
     if (enemy.hp <= 0) {
       if (killerTower) killerTower.kills += 1;
       this.gold += enemy.reward;
       this.score += enemy.kind === 'dragon' ? 350 : 40;
+      this.emitFloatingText(
+        new THREE.Vector3(enemy.x, 1.8, enemy.z),
+        `+${enemy.reward}g`,
+        '#FFD97D'
+      );
       this.particles.burst(
-        new THREE.Vector3(enemy.x, 1.0, enemy.z),
+        new THREE.Vector3(enemy.x, 1.1, enemy.z),
         enemy.kind === 'dragon' ? 0xf59e0b : 0xef5b3b,
-        enemy.kind === 'dragon' ? 28 : 12,
-        enemy.kind === 'dragon' ? 9 : 6,
-        enemy.kind === 'dragon' ? 1.3 : 0.85
+        enemy.kind === 'dragon' ? 30 : 12,
+        enemy.kind === 'dragon' ? 9.5 : 6,
+        enemy.kind === 'dragon' ? 1.35 : 0.85
       );
       if (enemy.kind === 'dragon') {
-        this.particles.shockwave(new THREE.Vector3(enemy.x, 0.2, enemy.z), 0xf5b731, 4.5);
+        this.particles.shockwave(new THREE.Vector3(enemy.x, 0.25, enemy.z), 0xf5b731, 4.8);
         this.shake = 0.45;
       }
-      this.scene.remove(enemy.group);
+      enemy.actor.dispose();
+      this.scene.remove(enemy.actor.group);
     }
   }
 
@@ -830,15 +1212,16 @@ export class Td3DEngine {
       const t = i / steps;
       const p = new THREE.Vector3().lerpVectors(a, b, t);
       if (i > 0 && i < steps) {
-        p.x += (Math.random() - 0.5) * 0.65;
-        p.y += (Math.random() - 0.5) * 0.55;
-        p.z += (Math.random() - 0.5) * 0.65;
+        p.x += (Math.random() - 0.5) * 0.68;
+        p.y += (Math.random() - 0.5) * 0.52;
+        p.z += (Math.random() - 0.5) * 0.68;
       }
       pts.push(p);
     }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({ color: 0xfde047 });
-    const line = new THREE.Line(geo, mat);
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0xfde047 })
+    );
     this.scene.add(line);
     this.arcs.push({ line, life: 0.18 });
   }
@@ -846,7 +1229,6 @@ export class Td3DEngine {
   private updateSim(dt: number): void {
     if (this.paused || this.quizPaused || this.gameOver) return;
 
-    // 1. Spawn queue
     if (this.spawnQueue.length > 0) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -856,7 +1238,6 @@ export class Td3DEngine {
       }
     }
 
-    // 2. Move 3D enemies
     const path = this.biome.path;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
@@ -875,7 +1256,8 @@ export class Td3DEngine {
         this.lives = Math.max(0, this.lives - e.livesCost);
         this.shake = 0.35;
         sfx.wrong();
-        this.scene.remove(e.group);
+        e.actor.dispose();
+        this.scene.remove(e.actor.group);
         this.enemies.splice(i, 1);
         if (this.lives <= 0) {
           this.gameOver = true;
@@ -903,25 +1285,17 @@ export class Td3DEngine {
       }
       e.progress += step;
 
-      // Animate 3D mesh bounce / dragon wing flap + billboard HP bar
-      const bob = Math.abs(Math.sin(this.elapsed * 9 + e.id)) * 0.16;
-      e.group.position.set(e.x, 0.12 + bob, e.z);
-      e.group.rotation.y = Math.atan2(dx, dz);
-
-      if (e.kind === 'dragon') {
-        const wl = e.group.getObjectByName('wingL');
-        const wr = e.group.getObjectByName('wingR');
-        const flap = Math.sin(this.elapsed * 8 + e.id) * 0.45;
-        if (wl) wl.rotation.z = 0.25 + flap;
-        if (wr) wr.rotation.z = -0.25 - flap;
-      }
+      e.actor.group.position.set(e.x, 0.12, e.z);
+      e.actor.group.rotation.y = Math.atan2(dx, dz);
+      e.actor.update(dt * e.slowFactor, this.elapsed);
+      e.hpBarGroup.lookAt(this.camera.position);
     }
 
-    // 3. Towers fire!
+    // Towers aim & fire
     for (const tower of this.towers) {
       const stat = TOWER_SPECS[tower.kind].levels[tower.level - 1];
-      if (tower.kind === 'ice') {
-        tower.turret.rotation.y += dt * 1.4;
+      if (tower.kind === 'ice' || tower.kind === 'lightning') {
+        tower.turret.rotation.y += dt * 1.1;
       }
       tower.cooldown -= dt;
       if (tower.cooldown > 0) continue;
@@ -930,11 +1304,11 @@ export class Td3DEngine {
       if (!target) continue;
 
       tower.cooldown = 1 / stat.fireRate;
-      if (tower.kind !== 'ice') {
+      if (tower.kind === 'archer' || tower.kind === 'cannon') {
         tower.turret.rotation.y = Math.atan2(target.x - tower.x, target.z - tower.z);
       }
 
-      const muzzle = new THREE.Vector3(tower.x, 2.2 + tower.level * 0.3, tower.z);
+      const muzzle = new THREE.Vector3(tower.x, 2.3 + tower.level * 0.32, tower.z);
 
       if (tower.kind === 'lightning') {
         sfx.shoot('lightning');
@@ -943,7 +1317,7 @@ export class Td3DEngine {
         let prevPos = muzzle;
         const maxChain = stat.chainCount ?? 2;
         for (let c = 0; c < maxChain; c++) {
-          const curPos = new THREE.Vector3(curr.x, 1.1, curr.z);
+          const curPos = new THREE.Vector3(curr.x, 1.2, curr.z);
           this.spawnLightningBolt(prevPos, curPos);
           this.damageEnemy(curr, Math.round(stat.damage * (c === 0 ? 1 : 0.72)), tower);
           prevPos = curPos;
@@ -951,7 +1325,7 @@ export class Td3DEngine {
             (other) =>
               other.hp > 0 &&
               !hitSet.has(other) &&
-              Math.hypot(other.x - curr.x, other.z - curr.z) <= 4.2
+              Math.hypot(other.x - curr.x, other.z - curr.z) <= 4.3
           );
           if (!nextChain) break;
           hitSet.add(nextChain);
@@ -962,8 +1336,8 @@ export class Td3DEngine {
         const pColor = TOWER_SPECS[tower.kind].accentNum;
         const projMesh = new THREE.Mesh(
           tower.kind === 'cannon'
-            ? new THREE.DodecahedronGeometry(0.28, 0)
-            : new THREE.BoxGeometry(0.16, 0.16, 0.55),
+            ? new THREE.DodecahedronGeometry(0.3, 0)
+            : new THREE.BoxGeometry(0.16, 0.16, 0.58),
           new THREE.MeshBasicMaterial({ color: tower.kind === 'cannon' ? 0x1e293b : pColor })
         );
         projMesh.position.copy(muzzle);
@@ -974,27 +1348,28 @@ export class Td3DEngine {
           start: muzzle.clone(),
           pos: muzzle.clone(),
           target,
-          speed: tower.kind === 'cannon' ? 11 : 20,
+          speed: tower.kind === 'cannon' ? 11.5 : 21,
           damage: stat.damage,
           splashRadius: stat.splashRadius ?? 0,
           slowFactor: stat.slowFactor ?? 1,
-          arcHeight: tower.kind === 'cannon' ? 3.2 : 0.4,
+          arcHeight: tower.kind === 'cannon' ? 3.4 : 0.42,
           t: 0,
         });
       }
     }
 
-    // 4. Update 3D Projectiles
+    // Update projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      const goal = new THREE.Vector3(p.target.x, 0.9, p.target.z);
+      const goal = new THREE.Vector3(p.target.x, 0.95, p.target.z);
       const totalDist = Math.max(0.5, p.start.distanceTo(goal));
       p.t += (p.speed * dt) / totalDist;
 
       if (p.t >= 1) {
         if (p.splashRadius > 0) {
-          this.particles.burst(goal, 0xf97316, 16, 7.5, 1.0);
+          this.particles.burst(goal, 0xf97316, 18, 8, 1.05);
           this.particles.shockwave(goal, 0xf5b731, p.splashRadius);
+          this.shake = Math.max(this.shake, 0.18);
           for (const e of this.enemies) {
             if (e.hp > 0 && Math.hypot(e.x - goal.x, e.z - goal.z) <= p.splashRadius) {
               this.damageEnemy(e, p.damage);
@@ -1004,9 +1379,10 @@ export class Td3DEngine {
           this.damageEnemy(p.target, p.damage);
           if (p.slowFactor < 1 && p.target.hp > 0) {
             p.target.slowFactor = Math.min(p.target.slowFactor, p.slowFactor);
-            p.target.slowTimer = 2.4;
+            p.target.slowTimer = 2.5;
+            this.particles.shockwave(goal, 0x38bdf8, 1.35, 0.28);
           }
-          this.particles.burst(goal, TOWER_SPECS[p.kind].accentNum, 5, 4, 0.5);
+          this.particles.burst(goal, TOWER_SPECS[p.kind].accentNum, 6, 4.2, 0.55);
         }
         this.scene.remove(p.mesh);
         p.mesh.geometry.dispose();
@@ -1020,17 +1396,17 @@ export class Td3DEngine {
       }
     }
 
-    // 5. Update 3D Orbital Meteors
+    // Update Orbital Meteors
     for (let i = this.meteors.length - 1; i >= 0; i--) {
       const m = this.meteors[i];
-      m.progress += dt * 1.9;
+      m.progress += dt * 1.95;
       if (m.progress >= 1) {
-        this.particles.burst(m.target, 0xf97316, 36, 11, 1.4);
-        this.particles.shockwave(m.target, 0xef5b3b, 5.2, 0.55);
-        this.shake = 0.7;
+        this.particles.burst(m.target, 0xf97316, 40, 12, 1.5);
+        this.particles.shockwave(m.target, 0xef5b3b, 5.5, 0.58);
+        this.shake = 0.72;
         for (const e of this.enemies) {
-          if (e.hp > 0 && Math.hypot(e.x - m.target.x, e.z - m.target.z) <= 5.0) {
-            this.damageEnemy(e, 260);
+          if (e.hp > 0 && Math.hypot(e.x - m.target.x, e.z - m.target.z) <= 5.2) {
+            this.damageEnemy(e, 260, undefined, true);
           }
         }
         this.scene.remove(m.mesh);
@@ -1038,14 +1414,13 @@ export class Td3DEngine {
         (m.mesh.material as THREE.Material).dispose();
         this.meteors.splice(i, 1);
       } else {
-        const origin = new THREE.Vector3(m.target.x - 5, 19, m.target.z - 4);
+        const origin = new THREE.Vector3(m.target.x - 5.5, 20, m.target.z - 4.5);
         m.mesh.position.lerpVectors(origin, m.target, m.progress);
-        m.mesh.rotation.x += dt * 8;
-        m.mesh.rotation.y += dt * 6;
+        m.mesh.rotation.x += dt * 9;
+        m.mesh.rotation.y += dt * 7;
       }
     }
 
-    // 6. Lightning arcs decay
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       this.arcs[i].life -= dt;
       if (this.arcs[i].life <= 0) {
@@ -1056,11 +1431,12 @@ export class Td3DEngine {
       }
     }
 
-    // 7. Wave completion check
+    // Wave completion check
     const alive = this.enemies.filter((e) => e.hp > 0).length;
     if (this.waveActive && this.spawnQueue.length === 0 && alive === 0) {
       this.waveActive = false;
-      this.gold += 35 + this.wave * 8;
+      const bonus = 35 + this.wave * 8;
+      this.gold += bonus;
       this.score += 150 + this.wave * 30;
       if (this.wave >= TOTAL_WAVES) {
         this.gameOver = true;
@@ -1069,6 +1445,7 @@ export class Td3DEngine {
         this.emitSnap();
         this.onEnd(this.buildSnapshot());
       } else {
+        this.emitFloatingText(new THREE.Vector3(0, 3, 0), `WAVE CLEAR! +${bonus}g`, '#86EFAC');
         sfx.upgrade();
         this.emitSnap();
       }
@@ -1114,11 +1491,14 @@ export class Td3DEngine {
       waveLabel: waveDef ? waveDef.label : 'Build Defences & Launch Wave 1',
       isBossWave: Boolean(waveDef?.isBossWave),
       enemiesRemaining: alive.length + this.spawnQueue.length,
-      activeBoss: boss ? { name: boss.name, hp: Math.max(0, Math.round(boss.hp)), maxHp: boss.maxHp } : null,
+      activeBoss: boss
+        ? { name: boss.name, hp: Math.max(0, Math.round(boss.hp)), maxHp: boss.maxHp }
+        : null,
       score: this.score,
       paused: this.paused,
       speed: this.speed,
       meteorCharges: this.meteorCharges,
+      meteorProgress: this.meteorProgress,
       meteorAiming: this.meteorAiming,
       gameOver: this.gameOver,
       victory: this.victory,
@@ -1151,13 +1531,24 @@ export class Td3DEngine {
       this.updateSim(simDt);
       this.particles.update(rawDt);
 
-      // Drift clouds
+      // Animate flowing river foam, pulsing hover ring, drifting clouds, bobbing mini islands
+      for (const f of this.riverFoamStreaks) {
+        f.position.x += rawDt * 3.8;
+        if (f.position.x > 16.5) f.position.x = -16.5;
+      }
+      if (this.hoverRing.visible) {
+        const pulse = 1 + Math.sin(this.elapsed * 7) * 0.07;
+        this.hoverRing.scale.setScalar(pulse);
+      }
+      for (const mi of this.miniIslands) {
+        mi.group.position.y = mi.baseY + Math.sin(this.elapsed * 1.1 + mi.phase) * 0.45;
+      }
       for (const c of this.clouds) {
-        c.position.x += rawDt * 0.6;
-        if (c.position.x > 28) c.position.x = -28;
+        c.position.x += rawDt * 0.55;
+        if (c.position.x > 32) c.position.x = -32;
       }
 
-      // Camera orbit + impact shake
+      // Camera orbit + smooth impact shake
       this.shake = Math.max(0, this.shake - rawDt * 2.5);
       const sx = (Math.random() - 0.5) * this.shake;
       const sy = (Math.random() - 0.5) * this.shake;
@@ -1181,6 +1572,7 @@ export class Td3DEngine {
   }
 
   destroy(): void {
+    this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.canvas.removeEventListener('contextmenu', this.onContextMenu);
@@ -1188,6 +1580,7 @@ export class Td3DEngine {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('wheel', this.onWheel);
+    for (const e of this.enemies) e.actor.dispose();
     this.particles.dispose();
     disposeScene(this.scene, this.renderer);
   }

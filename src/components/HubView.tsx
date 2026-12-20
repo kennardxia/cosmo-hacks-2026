@@ -3,10 +3,10 @@ import {
   Atom,
   BookOpen,
   Castle,
-  Coins,
   Cpu,
+  Crown,
   Flame,
-  Gamepad2,
+  Grid2x2,
   Move3d,
   Play,
   Shield,
@@ -14,7 +14,6 @@ import {
   Sparkles,
   Swords,
   Trophy,
-  Zap,
 } from 'lucide-react';
 import type { GameModeId, PlayerProgress, SubjectId, YearTierId } from '../types';
 import {
@@ -63,110 +62,87 @@ export function HubView({
   const skin = HERO_SKIN_MAP[progress.equippedSkin];
 
   return (
-    <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* HERO: LIVE INTERACTIVE 3D FLOATING ISLAND STAGE */}
-      <section className="relative mb-6 h-[340px] sm:h-[400px] overflow-hidden rounded-3xl border-2 border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.5)]">
-        <Hub3DCanvas skinId={progress.equippedSkin} subject={subject} />
+    <div className="relative h-[calc(100vh-46px)] w-full overflow-hidden">
+      {/* FULL-VIEWPORT LIVE 3D FLOATING KINGDOM CANVAS (100% OF WINDOW!) */}
+      <Hub3DCanvas skinId={progress.equippedSkin} subject={subject} />
 
-        {/* Subtle bottom & left vignette for crisp overlay readability */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#091318]/85 via-[#091318]/30 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#091318]/90 to-transparent" />
+      {/* Subtle edge gradients so floating HUD stays razor-sharp without darkening the bright 3D island */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#091318]/75 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#091318]/92 via-[#091318]/45 to-transparent" />
 
-        {/* Top-Right Interactive 3D Hint & Hero Skin Chip */}
-        <div className="absolute top-3.5 right-3.5 flex flex-wrap items-center gap-2">
-          <span className="hud-panel inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-sky-200">
-            <Move3d className="h-3.5 w-3.5 text-sky-300" />
-            Drag to Orbit 3D Island
-          </span>
-          <button
-            type="button"
-            onClick={onOpenVault}
-            className="hud-panel btn-game inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-[#FFD97D] hover:border-[#F5B731]/60 cursor-pointer"
-          >
-            <Shield className="h-3.5 w-3.5 text-[#F5B731]" />
-            {skin.name} · Change 3D Hero
-          </button>
-        </div>
-
-        {/* Left Hero Overlay */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex max-w-xl flex-col justify-between p-5 sm:p-8">
-          <div>
-            <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-950/70 px-3 py-1 text-xs font-bold text-emerald-300 backdrop-blur-sm">
-              <Sparkles className="h-3.5 w-3.5" />
-              Cambridge Pathway · 300+ Randomised Questions · Real WebGL 3D
+      {/* TOP FLOATING BAR: CAMBRIDGE LOADOUT (LEFT) + HERO & ORBIT CHIPS (RIGHT) */}
+      <div className="pointer-events-none absolute inset-x-4 top-3.5 flex flex-wrap items-start justify-between gap-3">
+        {/* Left: Compact Cambridge Year & Subject Loadout Dock */}
+        <div className="pointer-events-auto hud-panel max-w-2xl rounded-2xl p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="rounded-lg bg-[#F5B731]/20 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#FFD97D]">
+                {activeYear.pathwayName} {activeSubject.shortName} {activeSyl.code}
+              </span>
+              <span
+                className="hidden max-w-[260px] truncate text-[11px] font-medium text-slate-300 sm:inline"
+                title={activeSyl.coursebook}
+              >
+                {activeSyl.coursebook}
+              </span>
             </div>
-            <h1 className="font-display text-3xl font-bold leading-tight text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.65)] sm:text-5xl">
-              Play Real 3D Games.
-              <span className="block text-[#F5B731]">Master Cambridge.</span>
-            </h1>
-            <p className="mt-2.5 max-w-md text-xs font-medium leading-relaxed text-slate-200 drop-shadow sm:text-sm">
-              Command 3D fortress towers, smash glowing quiz gates at full sprint, or dash through
-              a 3D monster arena—100% offline with instant save & unlockable 3D heroes.
-            </p>
-          </div>
 
-          {/* Bottom Live Rank + Quick Launch Strip */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onLaunchGame('runner-3d')}
-              className="btn-game inline-flex items-center gap-2 rounded-2xl border-2 border-[#FDE68A] bg-[#F5B731] px-5 py-2.5 font-display text-sm font-bold text-[#1A1204] shadow-[0_4px_0_#9A5F0C] hover:brightness-105 cursor-pointer"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Quick Play: Sky Runner 3D
-            </button>
-
-            <div className="hud-panel flex items-center gap-3 rounded-2xl px-3.5 py-2">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Lv.{rank.level} · {rank.title}
-                </div>
-                <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#F5B731]"
-                    style={{ width: `${rank.pct}%` }}
-                  />
-                </div>
-              </div>
-              <div className="border-l border-white/10 pl-3 font-mono text-xs font-extrabold text-[#FFD97D]">
-                <Trophy className="mr-1 inline h-3.5 w-3.5 text-[#F5B731]" />
-                {progress.gamesWon} Wins
-              </div>
+            {/* Year Tier Switcher */}
+            <div className="inline-flex rounded-lg border border-white/12 bg-black/35 p-0.5">
+              {YEAR_TIERS.map((tier) => {
+                const active = tier.id === yearTier;
+                return (
+                  <button
+                    key={tier.id}
+                    type="button"
+                    onClick={() => onSelectYearTier(tier.id)}
+                    title={`${tier.label} · ${tier.pathwayName}`}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#F5B731] text-[#1A1204]'
+                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    {tier.shortLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* STEP 1 & 2: COMPACT CAMBRIDGE LOADOUT DOCK */}
-      <section className="hud-card mb-6 rounded-3xl p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-bold text-white sm:text-lg">
-              Study Loadout — Pick Cambridge Year & Subject
-            </h2>
-            <p className="text-xs text-slate-400">
-              {activeSyl.pathway} ({activeSyl.code}) · {activeSyl.coursebook}
-            </p>
-          </div>
-
-          {/* Year Tier Pills */}
-          <div className="inline-flex rounded-2xl border border-white/12 bg-[#0B1419] p-1">
-            {YEAR_TIERS.map((tier) => {
-              const active = tier.id === yearTier;
+          {/* 4 Locked Cambridge Subject Chips */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {SUBJECTS.map((s) => {
+              const Icon = SUBJECT_ICONS[s.id];
+              const stats = getPoolStats(getBuiltInPool(s.id, yearTier), progress);
+              const pct = stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
+              const active = s.id === subject;
               return (
                 <button
-                  key={tier.id}
+                  key={s.id}
                   type="button"
-                  onClick={() => onSelectYearTier(tier.id)}
-                  className={`rounded-xl px-3 py-1.5 text-left transition cursor-pointer ${
+                  onClick={() => onSelectSubject(s.id)}
+                  title={`${s.name} (${s.syllabuses[yearTier].code}) — ${s.tagline}`}
+                  className={`rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
                     active
-                      ? 'bg-[#F5B731] text-[#1A1204] shadow-[0_2px_0_#9A5F0C]'
-                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                      ? s.activeCardClass
+                      : 'border-white/10 bg-black/25 hover:border-white/25 hover:bg-white/8'
                   }`}
                 >
-                  <div className="text-xs font-extrabold">{tier.label}</div>
-                  <div className={`text-[10px] font-semibold ${active ? 'text-[#3F2A06]' : 'text-slate-400'}`}>
-                    {tier.pathwayName}
+                  <div className="flex items-center justify-between gap-1">
+                    <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: s.accentHex }} />
+                    <span className="font-mono text-[10px] font-bold text-slate-300">
+                      {stats.mastered}/{stats.total}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate font-display text-xs font-bold text-white">
+                    {s.name}
+                  </div>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className={`h-full rounded-full ${s.barClass}`}
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </button>
               );
@@ -174,260 +150,161 @@ export function HubView({
           </div>
         </div>
 
-        {/* 4 Locked Cambridge Subject Cards */}
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {SUBJECTS.map((s) => {
-            const Icon = SUBJECT_ICONS[s.id];
-            const stats = getPoolStats(getBuiltInPool(s.id, yearTier), progress);
-            const pct = stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
-            const syl = s.syllabuses[yearTier];
-            const active = s.id === subject;
+        {/* Right: Rank, 3D Hero Vault Button & Orbit Hint */}
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="hud-panel inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-sky-200">
+              <Move3d className="h-3.5 w-3.5 text-sky-300" />
+              Drag to Orbit 3D Island
+            </span>
+            <button
+              type="button"
+              onClick={onOpenVault}
+              className="hud-panel btn-game inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-[#FFD97D] hover:border-[#F5B731]/65 cursor-pointer"
+            >
+              <Shield className="h-3.5 w-3.5 text-[#F5B731]" />
+              {skin.name} · 3D Vault ({progress.unlockedSkins.length}/6)
+            </button>
+          </div>
 
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onSelectSubject(s.id)}
-                className={`group rounded-2xl border-2 p-3.5 text-left transition cursor-pointer ${
-                  active
-                    ? s.activeCardClass
-                    : 'border-white/10 bg-[#0D171D] hover:border-white/25 hover:bg-[#122028]'
-                }`}
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15"
-                    style={{ backgroundColor: `${s.accentHex}28`, color: s.accentHex }}
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <span className="rounded-md border border-white/12 bg-black/30 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300">
-                    {syl.code}
-                  </span>
-                </div>
-                <div className="font-display text-sm font-bold text-white sm:text-base">{s.name}</div>
-                <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{s.tagline}</div>
-                <div className="mt-2.5">
-                  <div className="mb-1 flex justify-between text-[10px] font-bold text-slate-400">
-                    <span>Mastered</span>
-                    <span className="font-mono text-slate-200">
-                      {stats.mastered}/{stats.total} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className={`h-full rounded-full ${s.barClass} transition-all duration-300`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* WEAK-SPOT TARGETED RETRY BANNER */}
-      {weakSpots.length > 0 && (
-        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#EF5B3B]/45 bg-[#EF5B3B]/15 px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EF5B3B] text-white">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
+          <div className="hud-panel flex items-center gap-3 rounded-2xl px-3.5 py-2">
             <div>
-              <div className="font-display text-sm font-bold text-white">
-                {weakSpots.length} Cambridge Weak Spot{weakSpots.length > 1 ? 's' : ''} Waiting for Rematch
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
+                <Sparkles className="h-3.5 w-3.5 text-[#38BDF8]" />
+                Lv.{rank.level} · {rank.title}
               </div>
-              <p className="text-xs text-[#FFC4B8]">
-                Answer missed questions right 2× in a row inside any 3D game to clear & earn bonus XP + Coins!
-              </p>
+              <div className="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-white/12">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#F5B731]"
+                  style={{ width: `${rank.pct}%` }}
+                />
+              </div>
+            </div>
+            <div className="border-l border-white/12 pl-3 font-mono text-xs font-extrabold text-[#FFD97D]">
+              <Trophy className="mr-1 inline h-3.5 w-3.5 text-[#F5B731]" />
+              {progress.gamesWon}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onLaunchGame('runner-3d', true)}
-              className="btn-game rounded-xl bg-[#EF5B3B] px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_3px_0_#991B1B] cursor-pointer"
-            >
-              Drill in Sky Runner 3D
-            </button>
-            <button
-              type="button"
-              onClick={() => onLaunchGame('arena-3d', true)}
-              className="btn-game rounded-xl border border-[#EF5B3B]/60 bg-black/30 px-3.5 py-2 text-xs font-extrabold text-[#FFB09E] cursor-pointer"
-            >
-              Drill in Arena 3D
-            </button>
-          </div>
-        </section>
-      )}
 
-      {/* STEP 3: CHOOSE YOUR 3D GAME */}
-      <section className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Gamepad2 className="h-5 w-5 text-[#F5B731]" />
-            <h2 className="font-display text-xl font-bold text-white">
-              Choose Your 3D World — {activeSubject.name} · {activeYear.label}
-            </h2>
-          </div>
-          <span className="text-xs font-semibold text-slate-400">
-            All 3 games run live 60 FPS WebGL 3D & award Study Coins
-          </span>
+          {weakSpots.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onLaunchGame('skytiles-3d', true)}
+              className="btn-game inline-flex items-center gap-2 rounded-xl border-2 border-[#EF5B3B]/70 bg-[#2C100C]/90 px-3 py-1.5 text-xs font-extrabold text-[#FFB09E] shadow-lg hover:bg-[#3B1510] cursor-pointer"
+              title="Drill missed Cambridge questions until answered correctly 2x in a row"
+            >
+              <AlertTriangle className="h-4 w-4 text-[#EF5B3B]" />
+              {weakSpots.length} Weak Spot{weakSpots.length > 1 ? 's' : ''} — Quick Rematch
+            </button>
+          )}
         </div>
+      </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+      {/* BOTTOM FLOATING STUDIO GAME LAUNCHER DOCK (3 CORE 3D GAMES) */}
+      <div className="pointer-events-none absolute inset-x-4 bottom-4">
+        <div className="mx-auto grid max-w-6xl gap-3 md:grid-cols-3">
           {/* GAME 1: BASTION 3D TOWER DEFENSE */}
-          <div className="hud-card group flex flex-col justify-between overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-[#22C55E]/60">
-            <div>
-              <div className="relative h-36 overflow-hidden bg-gradient-to-br from-[#195E38] via-[#2B8A50] to-[#0D2F24] p-5">
-                <div className="absolute -right-6 -bottom-6 h-32 w-32 rounded-full bg-[#F5B731]/20 blur-2xl" />
-                <div className="flex items-center justify-between">
-                  <span className="rounded-lg border border-emerald-300/40 bg-black/35 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200">
-                    3D Strategy · Orbit Cam
+          <div className="pointer-events-auto hud-panel group flex items-center justify-between gap-3 rounded-2xl border-emerald-400/35 p-3.5 transition hover:-translate-y-1 hover:border-emerald-400/75">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-emerald-400/50 bg-gradient-to-br from-[#1F7A4C] to-[#0F3D26] text-[#86EFAC] shadow-inner">
+                <Castle className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="truncate font-display text-base font-bold text-white">
+                    Bastion 3D TD
+                  </h2>
+                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-emerald-300">
+                    3 Biomes
                   </span>
-                  <Castle className="h-9 w-9 text-[#86EFAC] drop-shadow" />
                 </div>
-                <h3 className="mt-4 font-display text-2xl font-bold text-white">Bastion 3D TD</h3>
-                <p className="text-xs font-semibold text-emerald-100/90">
-                  Best Wave: {progress.tdBestWave}/10 · {progress.tdMapsCleared.length}/3 Biomes Cleared
+                <p className="truncate text-[11px] text-slate-300">
+                  Orbit cam · 4 Sculta towers · 3D Meteor
                 </p>
-              </div>
-              <div className="p-5">
-                <p className="text-xs leading-relaxed text-slate-300">
-                  Orbit & zoom across 3 sunlit 3D biomes (*Emerald Valley, Sunstone Gorge, Frostpeak*).
-                  Click 3D stone pedestals to build & upgrade 4 towers, stop winged 3D Dragon Bosses,
-                  and call down 3D Orbital Meteors!
-                </p>
-                <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-bold text-slate-300">
-                  <span className="rounded-lg bg-white/8 px-2 py-1">3 Biomes</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">4 Towers Lv3</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">3D Meteor</span>
+                <div className="mt-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                  Best: Wave {progress.tdBestWave}/10 · {progress.tdMapsCleared.length}/3 cleared
                 </div>
               </div>
             </div>
-            <div className="p-5 pt-0">
-              <button
-                type="button"
-                onClick={() => onLaunchGame('td-3d')}
-                className="btn-game flex w-full items-center justify-center gap-2 rounded-2xl bg-[#22C55E] px-4 py-3 font-display text-sm font-bold text-[#072011] shadow-[0_4px_0_#15803D] hover:brightness-105 cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Launch Bastion 3D TD
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onLaunchGame('td-3d')}
+              className="btn-game flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#22C55E] px-4 font-display text-xs font-bold text-[#072011] shadow-[0_4px_0_#15803D] hover:brightness-105 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Play
+            </button>
           </div>
 
-          {/* GAME 2: SKY RUNNER 3D (QUIZ GATES) */}
-          <div className="hud-card group flex flex-col justify-between overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-[#F5B731]/65">
-            <div>
-              <div className="relative h-36 overflow-hidden bg-gradient-to-br from-[#0F5288] via-[#1C7EC2] to-[#D98218] p-5">
-                <div className="absolute -right-6 -bottom-6 h-32 w-32 rounded-full bg-[#FDE047]/30 blur-2xl" />
-                <div className="flex items-center justify-between">
-                  <span className="rounded-lg border border-amber-200/45 bg-black/35 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
-                    3D Action Runner · Zero Pause
+          {/* GAME 2: SKYTILES 3D: QUIZ DROP (NEW!) */}
+          <div className="pointer-events-auto hud-panel group flex items-center justify-between gap-3 rounded-2xl border-sky-400/40 p-3.5 transition hover:-translate-y-1 hover:border-sky-300/80">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-sky-300/50 bg-gradient-to-br from-[#0284C7] to-[#0C4A6E] text-[#BAE6FD] shadow-inner">
+                <Grid2x2 className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="truncate font-display text-base font-bold text-white">
+                    SkyTiles 3D
+                  </h2>
+                  <span className="rounded bg-sky-500/25 px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-sky-200">
+                    8-Player
                   </span>
-                  <Zap className="h-9 w-9 text-[#FDE047] drop-shadow" />
                 </div>
-                <h3 className="mt-4 font-display text-2xl font-bold text-white">Sky Runner 3D</h3>
-                <p className="text-xs font-semibold text-amber-100/95">
-                  High Score: {progress.runnerBestScore.toLocaleString()} pts
+                <p className="truncate text-[11px] text-slate-300">
+                  WASD + Jump · Survive 8 Quiz Drops
                 </p>
-              </div>
-              <div className="p-5">
-                <p className="text-xs leading-relaxed text-slate-300">
-                  Sprint down a floating 4-lane 3D sky highway! Use <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">A/D</kbd> to weave,{' '}
-                  <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">Space</kbd> to leap over barriers, scoop spinning 3D coins,
-                  and smash straight through the glowing <strong className="text-amber-300">A / B / C / D</strong> Answer Gate!
-                </p>
-                <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-bold text-slate-300">
-                  <span className="rounded-lg bg-white/8 px-2 py-1">4 Lanes + Jump</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">Turbo Smash</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">10 Sky Zones</span>
+                <div className="mt-0.5 font-mono text-[10px] font-bold text-sky-300">
+                  Best: {progress.skyTilesBestScore.toLocaleString()} pts ·{' '}
+                  <Crown className="inline h-3 w-3 text-[#F5B731]" /> {progress.skyTilesWins}
                 </div>
               </div>
             </div>
-            <div className="p-5 pt-0">
-              <button
-                type="button"
-                onClick={() => onLaunchGame('runner-3d')}
-                className="btn-game flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F5B731] px-4 py-3 font-display text-sm font-bold text-[#1A1204] shadow-[0_4px_0_#9A5F0C] hover:brightness-105 cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Launch Sky Runner 3D
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onLaunchGame('skytiles-3d')}
+              className="btn-game flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#38BDF8] px-4 font-display text-xs font-bold text-[#071D2B] shadow-[0_4px_0_#0369A1] hover:brightness-105 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Play
+            </button>
           </div>
 
-          {/* GAME 3: ARENA SURVIVORS 3D */}
-          <div className="hud-card group flex flex-col justify-between overflow-hidden rounded-3xl transition hover:-translate-y-1 hover:border-[#EF5B3B]/65">
-            <div>
-              <div className="relative h-36 overflow-hidden bg-gradient-to-br from-[#8E2A1B] via-[#C84B31] to-[#3B1D14] p-5">
-                <div className="absolute -right-6 -bottom-6 h-32 w-32 rounded-full bg-[#F97316]/30 blur-2xl" />
-                <div className="flex items-center justify-between">
-                  <span className="rounded-lg border border-orange-200/45 bg-black/35 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-orange-200">
-                    3D Action-RPG · WASD + Dash
+          {/* GAME 3: BOSS RAID 3D: RELIC DUEL (NEW!) */}
+          <div className="pointer-events-auto hud-panel group flex items-center justify-between gap-3 rounded-2xl border-[#EF5B3B]/45 p-3.5 transition hover:-translate-y-1 hover:border-[#EF5B3B]/85">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#EF5B3B]/55 bg-gradient-to-br from-[#C84B31] to-[#6B1D12] text-[#FDBA74] shadow-inner">
+                <Swords className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="truncate font-display text-base font-bold text-white">
+                    Boss Raid 3D
+                  </h2>
+                  <span className="rounded bg-[#EF5B3B]/25 px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-[#FFB09E]">
+                    3 Phases
                   </span>
-                  <Swords className="h-9 w-9 text-[#FDBA74] drop-shadow" />
                 </div>
-                <h3 className="mt-4 font-display text-2xl font-bold text-white">
-                  Arena Survivors 3D
-                </h3>
-                <p className="text-xs font-semibold text-orange-100/95">
-                  Best Score: {progress.arenaBestScore.toLocaleString()} pts · Boss: {activeSubject.bossName}
+                <p className="truncate text-[11px] text-slate-300">
+                  1v1 vs {activeSubject.bossName} · Dash + Crits
                 </p>
-              </div>
-              <div className="p-5">
-                <p className="text-xs leading-relaxed text-slate-300">
-                  Run freely in 360° across a 3D colosseum with <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">WASD</kbd> &{' '}
-                  <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">Space</kbd> Dash! Collect XP gems & Knowledge Shrines to answer
-                  Cambridge questions and forge 3D Orbiting Fire Blades, Triple Bolts & Storm Auras!
-                </p>
-                <div className="mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-bold text-slate-300">
-                  <span className="rounded-lg bg-white/8 px-2 py-1">360° Movement</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">3D Power-Ups</span>
-                  <span className="rounded-lg bg-white/8 px-2 py-1">Final 3D Boss</span>
+                <div className="mt-0.5 font-mono text-[10px] font-bold text-[#FF9B85]">
+                  Best: {progress.bossRaidBestScore.toLocaleString()} pts ·{' '}
+                  <Flame className="inline h-3 w-3 text-[#F5B731]" /> {progress.bossRaidDefeated.length}/4 Bosses
                 </div>
               </div>
             </div>
-            <div className="p-5 pt-0">
-              <button
-                type="button"
-                onClick={() => onLaunchGame('arena-3d')}
-                className="btn-game flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EF5B3B] px-4 py-3 font-display text-sm font-bold text-white shadow-[0_4px_0_#991B1B] hover:brightness-105 cursor-pointer"
-              >
-                <Flame className="h-4 w-4" />
-                Launch Arena Survivors 3D
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onLaunchGame('bossraid-3d')}
+              className="btn-game flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#EF5B3B] px-4 font-display text-xs font-bold text-white shadow-[0_4px_0_#991B1B] hover:brightness-105 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Play
+            </button>
           </div>
         </div>
-      </section>
-
-      {/* BOTTOM COIN VAULT PROMO BAR */}
-      <section className="hud-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F5B731]/20 text-[#F5B731]">
-            <Coins className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="font-display text-sm font-bold text-white">
-              3D Hero Vault — {progress.unlockedSkins.length}/6 Skins Unlocked ({progress.coins} Study Coins)
-            </div>
-            <p className="text-xs text-slate-400">
-              Earn Study Coins from every Cambridge answer & game run to unlock new 3D heroes playable across every 3D world!
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenVault}
-          className="btn-game inline-flex items-center gap-1.5 rounded-xl border border-[#F5B731]/50 bg-[#F5B731]/20 px-4 py-2 text-xs font-extrabold text-[#FFD97D] hover:bg-[#F5B731]/30 cursor-pointer"
-        >
-          <Shield className="h-4 w-4" />
-          Open 3D Hero Vault
-        </button>
-      </section>
+      </div>
     </div>
   );
 }
