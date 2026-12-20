@@ -348,9 +348,9 @@ export function SkyTiles3DView({
               );
             })}
           </div>
-          <p className="text-center text-[11px] font-semibold text-slate-200 drop-shadow">
-            Move: <kbd className="rounded bg-black/45 px-1 font-mono">WASD / Arrows</kbd> · Jump:{' '}
-            <kbd className="rounded bg-black/45 px-1 font-mono">Space</kbd> · Or click any Tile card A–D to leap directly!
+          <p className="mx-auto rounded-full border border-white/12 bg-[#0A1318]/80 px-3.5 py-0.5 text-center text-[11px] font-semibold text-slate-200 backdrop-blur-sm">
+            Move: <kbd className="rounded bg-white/12 px-1 font-mono">WASD / Arrows</kbd> · Jump:{' '}
+            <kbd className="rounded bg-white/12 px-1 font-mono">Space</kbd> · Or click any Tile card A–D to leap directly!
           </p>
         </div>
       )}

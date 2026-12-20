@@ -38,10 +38,12 @@ await waitReady('http://localhost:5173');
 
 const electronPkg = await import('electron');
 const electronPath = String(electronPkg.default);
+const childEnv = { ...process.env, VITE_DEV_SERVER_URL: 'http://localhost:5173' };
+delete childEnv.ELECTRON_RUN_AS_NODE;
 const appProc = spawn(electronPath, ['.'], {
   cwd: ROOT,
   stdio: 'inherit',
-  env: { ...process.env, VITE_DEV_SERVER_URL: 'http://localhost:5173' },
+  env: childEnv,
 });
 
 appProc.on('exit', (code) => {

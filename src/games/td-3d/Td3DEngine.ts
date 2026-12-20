@@ -153,9 +153,9 @@ export class Td3DEngine {
   private onFloatText: (ev: FloatingTextEvent) => void;
 
   // Orbit Camera
-  private camYaw = 0.08;
-  private camPitch = 0.74;
-  private camDist = 26.5;
+  private camYaw = 0.0;
+  private camPitch = 0.72;
+  private camDist = 31.5;
   private rightDragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
