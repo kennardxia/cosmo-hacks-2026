@@ -2,9 +2,16 @@ export type SubjectId = 'english' | 'math' | 'science' | 'cs';
 
 export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
-export type GameModeId = 'tower-defense' | 'boss-rush';
+export type GameModeId = 'tower-defense' | 'boss-duel' | 'dungeon-escape' | 'meteor-defender';
 
-export type AppView = 'hub' | 'tower-defense' | 'boss-rush' | 'decks' | 'progress' | 'recap';
+export type AppView =
+  | 'hub'
+  | 'tower-defense'
+  | 'boss-duel'
+  | 'dungeon-escape'
+  | 'meteor-defender'
+  | 'progress'
+  | 'recap';
 
 export interface Question {
   id: string;
@@ -16,17 +23,7 @@ export interface Question {
   answerIndex: 0 | 1 | 2 | 3;
   explanation: string;
   difficulty: 1 | 2 | 3;
-  customDeckId?: string;
-}
-
-export interface CustomDeck {
-  id: string;
-  name: string;
-  subject: SubjectId;
-  yearTier: YearTierId;
-  description: string;
-  createdAt: number;
-  questions: Question[];
+  isProcedural?: boolean;
 }
 
 export interface QuestionStat {
@@ -43,14 +40,18 @@ export interface GameSessionResult {
   subject: SubjectId;
   yearTier: YearTierId;
   deckTitle: string;
-  customDeckId?: string;
   weakSpotOnly?: boolean;
   victory: boolean;
   score: number;
+  xpEarned: number;
   goldEarned?: number;
   wavesCleared?: number;
   totalWaves?: number;
+  mapName?: string;
   bossName?: string;
+  roomsCleared?: number;
+  totalRooms?: number;
+  meteorsStopped?: number;
   timeRemaining?: number;
   answered: number;
   correct: number;
@@ -61,14 +62,22 @@ export interface GameSessionResult {
 }
 
 export interface PlayerProgress {
+  version: 3;
+  xp: number;
+  dailyStreak: number;
+  lastActiveDate: string; // YYYY-MM-DD local date
   totalAnswered: number;
   totalCorrect: number;
   bestStreak: number;
+  gamesPlayed: number;
+  gamesWon: number;
   tdBestWave: number;
-  brBestScore: number;
+  tdMapsCleared: string[];
+  duelBestScore: number;
+  dungeonBestRooms: number;
+  meteorBestScore: number;
   muted: boolean;
   questionStats: Record<string, QuestionStat>;
-  customDecks: CustomDeck[];
   recentSessions: GameSessionResult[];
   lastUpdated: number;
 }
@@ -76,6 +85,5 @@ export interface PlayerProgress {
 export interface ActiveSelection {
   subject: SubjectId;
   yearTier: YearTierId;
-  customDeckId: string | null;
   weakSpotOnly: boolean;
 }

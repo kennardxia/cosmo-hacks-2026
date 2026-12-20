@@ -1,45 +1,39 @@
-import type { CustomDeck, PlayerProgress, Question, SubjectId, YearTierId } from '../types';
+import type { PlayerProgress, Question, SubjectId, YearTierId } from '../types';
 import { SUBJECT_MAP, YEAR_TIER_MAP } from '../config/subjects';
 import { ENGLISH_QUESTIONS } from './english';
+import { ENGLISH_EXTRA_QUESTIONS } from './englishExtra';
 import { MATH_QUESTIONS } from './math';
+import { MATH_EXTRA_QUESTIONS } from './mathExtra';
 import { SCIENCE_QUESTIONS } from './science';
+import { SCIENCE_EXTRA_QUESTIONS } from './scienceExtra';
 import { CS_QUESTIONS } from './cs';
+import { CS_EXTRA_QUESTIONS } from './csExtra';
 
 export const BUILT_IN_QUESTIONS: Question[] = [
   ...ENGLISH_QUESTIONS,
+  ...ENGLISH_EXTRA_QUESTIONS,
   ...MATH_QUESTIONS,
+  ...MATH_EXTRA_QUESTIONS,
   ...SCIENCE_QUESTIONS,
+  ...SCIENCE_EXTRA_QUESTIONS,
   ...CS_QUESTIONS,
+  ...CS_EXTRA_QUESTIONS,
 ];
 
 export function getBuiltInPool(subject: SubjectId, yearTier: YearTierId): Question[] {
   return BUILT_IN_QUESTIONS.filter((q) => q.subject === subject && q.yearTier === yearTier);
 }
 
-export function getAllQuestions(customDecks: CustomDeck[]): Question[] {
-  const custom = customDecks.flatMap((d) => d.questions);
-  return [...BUILT_IN_QUESTIONS, ...custom];
-}
-
 export function resolveActivePool(
   subject: SubjectId,
   yearTier: YearTierId,
-  customDeckId: string | null,
   weakSpotOnly: boolean,
   progress: PlayerProgress
-): { pool: Question[]; title: string; isCustom: boolean } {
-  if (customDeckId) {
-    const deck = progress.customDecks.find((d) => d.id === customDeckId);
-    if (deck && deck.questions.length > 0) {
-      return { pool: deck.questions, title: deck.name, isCustom: true };
-    }
-  }
-
+): { pool: Question[]; title: string } {
   if (weakSpotOnly) {
-    const all = getAllQuestions(progress.customDecks);
-    const weak = all.filter((q) => progress.questionStats[q.id]?.isWeakSpot);
+    const weak = BUILT_IN_QUESTIONS.filter((q) => progress.questionStats[q.id]?.isWeakSpot);
     if (weak.length > 0) {
-      return { pool: weak, title: 'Weak-Spot Review', isCustom: false };
+      return { pool: weak, title: 'Weak-Spot Review' };
     }
   }
 
@@ -50,6 +44,5 @@ export function resolveActivePool(
   return {
     pool: builtIn,
     title: `${sMeta.name} · ${yMeta.label} (${syl.code})`,
-    isCustom: false,
   };
 }

@@ -59,9 +59,9 @@ class SoundEngine {
   }
 
   correct(streak = 1) {
-    const pitchBoost = Math.min(streak - 1, 6) * 28;
-    this.playTone(523.25 + pitchBoost, 0.11, 'triangle', 0.09, undefined, 0);
-    this.playTone(659.25 + pitchBoost, 0.16, 'triangle', 0.09, undefined, 0.06);
+    const boost = Math.min(streak - 1, 6) * 28;
+    this.playTone(523.25 + boost, 0.11, 'triangle', 0.09, undefined, 0);
+    this.playTone(659.25 + boost, 0.16, 'triangle', 0.09, undefined, 0.06);
   }
 
   wrong() {
@@ -69,14 +69,27 @@ class SoundEngine {
     this.playTone(150, 0.22, 'square', 0.04, 105, 0.09);
   }
 
-  shoot(kind: 'arcane' | 'frost' | 'mortar') {
-    if (kind === 'arcane') {
-      this.playTone(760, 0.07, 'sine', 0.03, 340);
-    } else if (kind === 'frost') {
-      this.playTone(980, 0.09, 'triangle', 0.025, 620);
+  shoot(kind: 'archer' | 'ice' | 'cannon' | 'lightning') {
+    if (kind === 'archer') {
+      this.playTone(840, 0.055, 'triangle', 0.028, 420);
+    } else if (kind === 'ice') {
+      this.playTone(1040, 0.09, 'sine', 0.025, 640);
+    } else if (kind === 'cannon') {
+      this.playTone(170, 0.13, 'sawtooth', 0.045, 65);
     } else {
-      this.playTone(180, 0.12, 'sawtooth', 0.04, 70);
+      this.playTone(920, 0.08, 'sawtooth', 0.03, 360);
     }
+  }
+
+  meteor() {
+    this.playTone(260, 0.35, 'sawtooth', 0.08, 55, 0);
+    this.playTone(140, 0.42, 'square', 0.06, 42, 0.12);
+  }
+
+  chest() {
+    this.playTone(587.33, 0.1, 'triangle', 0.08, undefined, 0);
+    this.playTone(739.99, 0.1, 'triangle', 0.08, undefined, 0.07);
+    this.playTone(880, 0.2, 'triangle', 0.09, undefined, 0.14);
   }
 
   build() {
