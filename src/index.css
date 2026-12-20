@@ -1,26 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Fredoka", "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   html {
-    background-color: #0b1020;
-    color: #f1f5f9;
+    background-color: #f5efe2;
+    color: #1c241e;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
 
   body {
     min-height: 100vh;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 15% -5%, rgba(56, 189, 248, 0.14), transparent 55%),
-      radial-gradient(ellipse 65% 45% at 88% 4%, rgba(167, 139, 250, 0.14), transparent 55%),
-      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(245, 176, 65, 0.08), transparent 60%);
-    background-attachment: fixed;
+    background-color: #f5efe2;
+    background-image: radial-gradient(rgba(140, 106, 67, 0.085) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
 
   h1,
@@ -31,17 +29,23 @@
   }
 }
 
-.bg-grid-pattern {
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
-  background-size: 32px 32px;
+.game-card {
+  background: #fffdf8;
+  border: 2px solid #d7c9ae;
+  box-shadow: 0 4px 0 #cbbba0;
 }
 
-.glass-panel {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  backdrop-filter: blur(12px);
+.game-card-soft {
+  background: #faf5ea;
+  border: 2px solid #dfd3bc;
+}
+
+.btn-chunky {
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 140ms ease;
+}
+
+.btn-chunky:active:not(:disabled) {
+  transform: translateY(2px);
 }
 
 @keyframes floatSlow {
@@ -58,17 +62,29 @@
 }
 
 @keyframes popIn {
-  0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+  0% { opacity: 0; transform: scale(0.95) translateY(8px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 @keyframes dmgFloat {
   0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -44px) scale(1.18); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(1.16); }
+}
+
+@keyframes lungeRight {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(36px) scale(1.06); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes lungeLeft {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(-36px) scale(1.06); }
+  100% { transform: translateX(0); }
 }
 
 .animate-float-slow {
-  animation: floatSlow 3.6s ease-in-out infinite;
+  animation: floatSlow 3.4s ease-in-out infinite;
 }
 
 .animate-shake {
@@ -76,25 +92,32 @@
 }
 
 .animate-pop-in {
-  animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-dmg-float {
   animation: dmgFloat 0.85s ease-out forwards;
 }
 
-/* Custom subtle scrollbars */
+.animate-lunge-right {
+  animation: lungeRight 0.34s ease-out;
+}
+
+.animate-lunge-left {
+  animation: lungeLeft 0.34s ease-out;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.5);
+  background: #ede4d2;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
+  background: #c4b292;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.65);
+  background: #a9926b;
 }

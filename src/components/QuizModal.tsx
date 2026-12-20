@@ -28,7 +28,7 @@ const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
 export function QuizModal({
   question,
   streak,
-  title = 'Quiz Charge',
+  title = 'Quiz Challenge',
   goldPreview,
   onAnswered,
   onContinue,
@@ -74,38 +74,38 @@ export function QuizModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C241E]/65 p-4 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="animate-pop-in w-full max-w-xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0F172A] shadow-2xl shadow-black/70">
-        {/* Top bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/40 px-5 py-3.5">
+      <div className="animate-pop-in w-full max-w-xl overflow-hidden rounded-3xl border-[3px] border-[#8C6A43] bg-[#FFFDF8] shadow-[0_10px_0_#5C4428]">
+        {/* Header strip */}
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[#E2D6BF] bg-[#FAF5EA] px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
-              <Sparkles className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7C677] bg-[#FEF3D9] px-2.5 py-1 text-xs font-extrabold text-[#9A5F0C]">
+              <Sparkles className="h-3.5 w-3.5 text-[#D98A1C]" />
               {title}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#A3CEF5] bg-[#E3F1FD] px-2.5 py-1 font-mono text-[11px] font-bold text-[#0A4B84]">
               <BookMarked className="h-3 w-3" />
               {question.source.topic}
             </span>
             {question.isWeakSpot && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E7B5A5] bg-[#FBEAE4] px-2.5 py-1 text-xs font-bold text-[#9E3520]">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Weak Spot
               </span>
             )}
             {streak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/25 bg-orange-500/15 px-2.5 py-1 text-xs font-semibold text-orange-300">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E7B5A5] bg-[#FFF5F2] px-2.5 py-1 text-xs font-extrabold text-[#C84B31]">
                 <Flame className="h-3.5 w-3.5" />
                 {streak}
               </span>
             )}
             {goldPreview !== undefined && !answered && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200/90">
-                <Coins className="h-3.5 w-3.5 text-amber-400" />+{goldPreview}g
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#9A5F0C]">
+                <Coins className="h-3.5 w-3.5 text-[#D98A1C]" />+{goldPreview}g
               </span>
             )}
           </div>
@@ -113,7 +113,7 @@ export function QuizModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+              className="rounded-lg p-1 text-[#6A5F4D] transition hover:bg-[#EDE4D2] hover:text-[#1C241E] cursor-pointer"
               aria-label="Close quiz"
             >
               <X className="h-4 w-4" />
@@ -123,7 +123,7 @@ export function QuizModal({
 
         {/* Question body */}
         <div className="p-5 sm:p-6">
-          <p className="font-display text-lg font-bold leading-snug text-slate-50 sm:text-xl">
+          <p className="font-display text-lg font-bold leading-snug text-[#1C241E] sm:text-xl">
             {question.source.question}
           </p>
 
@@ -133,14 +133,14 @@ export function QuizModal({
               const isRight = idx === question.correctIndex;
 
               let btnClass =
-                'border-slate-700/80 bg-slate-900/85 text-slate-200 hover:border-sky-400/60 hover:bg-slate-800/95';
+                'border-[#D7C9AE] bg-[#FAF5EA] text-[#1C241E] hover:border-[#1F7A4C] hover:bg-[#F2FBF6]';
               if (answered) {
                 if (isRight) {
-                  btnClass = 'border-emerald-400/85 bg-emerald-500/15 text-emerald-100';
+                  btnClass = 'border-[#1F7A4C] bg-[#E3F5EB] text-[#145333]';
                 } else if (isPicked && !isRight) {
-                  btnClass = 'border-rose-400/85 bg-rose-500/15 text-rose-100';
+                  btnClass = 'border-[#C84B31] bg-[#FBEAE4] text-[#9E3520]';
                 } else {
-                  btnClass = 'border-slate-800 bg-slate-900/40 text-slate-500';
+                  btnClass = 'border-[#E6DCC8] bg-[#FAF5EA]/50 text-[#9B907E]';
                 }
               }
 
@@ -150,16 +150,16 @@ export function QuizModal({
                   type="button"
                   disabled={answered}
                   onClick={() => choose(idx)}
-                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition sm:text-base ${btnClass} ${
-                    answered ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
+                  className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm font-semibold transition sm:text-base ${btnClass} ${
+                    answered ? 'cursor-default' : 'cursor-pointer active:translate-y-[1px]'
                   }`}
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-950/70 font-mono text-xs font-bold text-slate-300">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#D7C9AE] bg-[#FFFDF8] font-mono text-xs font-extrabold text-[#3B3226]">
                     {OPTION_KEYS[idx]}
                   </span>
                   <span className="flex-1">{opt}</span>
-                  {answered && isRight && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />}
-                  {answered && isPicked && !isRight && <XCircle className="h-5 w-5 shrink-0 text-rose-400" />}
+                  {answered && isRight && <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1F7A4C]" />}
+                  {answered && isPicked && !isRight && <XCircle className="h-5 w-5 shrink-0 text-[#C84B31]" />}
                 </button>
               );
             })}
@@ -167,29 +167,29 @@ export function QuizModal({
 
           {answered && (
             <div
-              className={`animate-pop-in mt-5 rounded-xl border p-4 ${
+              className={`animate-pop-in mt-5 rounded-2xl border-2 p-4 ${
                 isCorrect
-                  ? 'border-emerald-500/35 bg-emerald-500/10'
-                  : 'border-rose-500/35 bg-rose-500/10'
+                  ? 'border-[#1F7A4C] bg-[#E3F5EB]'
+                  : 'border-[#C84B31] bg-[#FBEAE4]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className={`text-sm font-bold ${isCorrect ? 'text-emerald-300' : 'text-rose-300'}`}>
+                <p className={`text-sm font-extrabold ${isCorrect ? 'text-[#145333]' : 'text-[#9E3520]'}`}>
                   {isCorrect ? 'Spot on!' : 'Not quite — saved to Weak Spots'}
                 </p>
                 {rewardLabel && (
-                  <span className="rounded-full bg-slate-950/60 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-300">
+                  <span className="rounded-full border border-[#E7C677] bg-[#FFFDF8] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#9A5F0C]">
                     {rewardLabel}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+              <p className="mt-1.5 text-sm font-medium leading-relaxed text-[#2A332B]">
                 {question.source.explanation}
               </p>
               <button
                 type="button"
                 onClick={onContinue}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-300 active:scale-[0.99] cursor-pointer"
+                className="btn-chunky mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F7A4C] px-4 py-2.5 text-sm font-extrabold text-white shadow-[0_3px_0_#135032] transition hover:bg-[#19673F] cursor-pointer"
               >
                 Continue
                 <ArrowRight className="h-4 w-4" />
@@ -198,9 +198,9 @@ export function QuizModal({
           )}
 
           {!answered && (
-            <p className="mt-4 text-center text-xs text-slate-500">
-              Press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">A–D</kbd> or{' '}
-              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">1–4</kbd> to answer quickly
+            <p className="mt-4 text-center text-xs font-medium text-[#7B6F5B]">
+              Press <kbd className="rounded border border-[#D7C9AE] bg-[#FAF5EA] px-1.5 py-0.5 font-mono text-[#3B3226]">A–D</kbd> or{' '}
+              <kbd className="rounded border border-[#D7C9AE] bg-[#FAF5EA] px-1.5 py-0.5 font-mono text-[#3B3226]">1–4</kbd> to answer fast
             </p>
           )}
         </div>

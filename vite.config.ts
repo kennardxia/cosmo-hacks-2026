@@ -11,12 +11,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'StudyFort — Offline Study Game Hub',
+        name: 'StudyFort — Cambridge Study Game Kingdom',
         short_name: 'StudyFort',
         description:
-          'Offline-first educational game hub featuring Bastion TD and Boss Rush Arena across English, Math, Science, and Computer Science.',
-        theme_color: '#0B1020',
-        background_color: '#0B1020',
+          'Offline-first Cambridge study game kingdom (Years 7–13) featuring 4 interactive games across English, Mathematics, Science, and Computer Science.',
+        theme_color: '#F5EFE2',
+        background_color: '#F5EFE2',
         display: 'standalone',
         start_url: '/',
         icons: [
