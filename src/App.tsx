@@ -5,6 +5,7 @@ import type {
   AppView,
   GameModeId,
   GameSessionResult,
+  HeroSkinId,
   PlayerProgress,
 } from './types';
 import { BUILT_IN_QUESTIONS, resolveActivePool } from './data';
@@ -15,16 +16,17 @@ import {
   recordAnswer,
   recordSession,
   saveProgress,
+  unlockOrEquipSkin,
 } from './utils/storage';
 import { sfx } from './utils/audio';
 import { Navbar } from './components/Navbar';
 import { HubView } from './components/HubView';
+import { VaultView } from './components/VaultView';
 import { ProgressView } from './components/ProgressView';
 import { StudyRecapView } from './components/StudyRecapView';
-import { TowerDefenseView } from './games/tower-defense/TowerDefenseView';
-import { BossDuelView } from './games/boss-duel/BossDuelView';
-import { DungeonEscapeView } from './games/dungeon-escape/DungeonEscapeView';
-import { MeteorDefenderView } from './games/meteor-defender/MeteorDefenderView';
+import { Td3DView } from './games/td-3d/Td3DView';
+import { Runner3DView } from './games/runner-3d/Runner3DView';
+import { Arena3DView } from './games/arena-3d/Arena3DView';
 
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => {
@@ -34,6 +36,7 @@ export default function App() {
   });
   const progressRef = useRef<PlayerProgress>(progress);
   progressRef.current = progress;
+
   const [view, setView] = useState<AppView>('hub');
   const [selection, setSelection] = useState<ActiveSelection>({
     subject: 'math',
@@ -44,7 +47,6 @@ export default function App() {
   const [lastSession, setLastSession] = useState<GameSessionResult | null>(null);
   const [showDisclosure, setShowDisclosure] = useState(false);
 
-  // Auto-save every state update to localStorage
   useEffect(() => {
     saveProgress(progress);
     sfx.setMuted(progress.muted);
@@ -83,15 +85,32 @@ export default function App() {
     setView(mode);
   };
 
+  const handleUnlockOrEquipSkin = (skinId: HeroSkinId) => {
+    const res = unlockOrEquipSkin(progressRef.current, skinId);
+    if (!res.error) {
+      progressRef.current = res.next;
+      saveProgress(res.next);
+      setProgress(res.next);
+      if (res.unlockedNow) sfx.levelUp();
+      else sfx.click();
+    } else {
+      sfx.wrong();
+    }
+    return { unlockedNow: res.unlockedNow, error: res.error };
+  };
+
   const handleToggleMute = () => {
     setProgress((prev) => ({ ...prev, muted: !prev.muted }));
   };
 
   const handleResetProgress = () => {
-    setProgress((prev) => ({
+    const fresh: PlayerProgress = {
       ...createDefaultProgress(),
-      muted: prev.muted,
-    }));
+      muted: progressRef.current.muted,
+    };
+    progressRef.current = fresh;
+    saveProgress(fresh);
+    setProgress(fresh);
   };
 
   const activeResolved = resolveActivePool(
@@ -100,14 +119,14 @@ export default function App() {
     selection.weakSpotOnly,
     progress
   );
-
   const weakSpotCount = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress).length;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#0C1418] text-[#F4F7F5]">
       <Navbar
         view={view}
         xp={progress.xp}
+        coins={progress.coins}
         dailyStreak={progress.dailyStreak}
         muted={progress.muted}
         weakSpotCount={weakSpotCount}
@@ -131,12 +150,16 @@ export default function App() {
               setSelection((p) => ({ ...p, yearTier, weakSpotOnly: false }))
             }
             onLaunchGame={handleLaunchGame}
+            onOpenVault={() => {
+              sfx.click();
+              setView('vault');
+            }}
           />
         )}
 
-        {view === 'tower-defense' && (
-          <TowerDefenseView
-            key={`td-${runSeed}-${selection.subject}-${selection.yearTier}-${selection.weakSpotOnly}`}
+        {view === 'td-3d' && (
+          <Td3DView
+            key={`td-${runSeed}`}
             subject={selection.subject}
             yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
@@ -149,9 +172,9 @@ export default function App() {
           />
         )}
 
-        {view === 'boss-duel' && (
-          <BossDuelView
-            key={`duel-${runSeed}-${selection.subject}-${selection.yearTier}-${selection.weakSpotOnly}`}
+        {view === 'runner-3d' && (
+          <Runner3DView
+            key={`run-${runSeed}`}
             subject={selection.subject}
             yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
@@ -164,9 +187,9 @@ export default function App() {
           />
         )}
 
-        {view === 'dungeon-escape' && (
-          <DungeonEscapeView
-            key={`dng-${runSeed}-${selection.subject}-${selection.yearTier}-${selection.weakSpotOnly}`}
+        {view === 'arena-3d' && (
+          <Arena3DView
+            key={`ar-${runSeed}`}
             subject={selection.subject}
             yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
@@ -179,110 +202,86 @@ export default function App() {
           />
         )}
 
-        {view === 'meteor-defender' && (
-          <MeteorDefenderView
-            key={`met-${runSeed}-${selection.subject}-${selection.yearTier}-${selection.weakSpotOnly}`}
-            subject={selection.subject}
-            yearTier={selection.yearTier}
-            deckTitle={activeResolved.title}
-            weakSpotOnly={selection.weakSpotOnly}
-            pool={activeResolved.pool}
-            progress={progress}
-            onAnswerRecorded={handleAnswerRecorded}
-            onComplete={handleSessionComplete}
-            onExit={() => setView('hub')}
-          />
+        {view === 'vault' && (
+          <VaultView progress={progress} onUnlockOrEquip={handleUnlockOrEquipSkin} />
         )}
 
         {view === 'progress' && (
           <ProgressView
             progress={progress}
-            onPracticeWeakSpots={(mode) => handleLaunchGame(mode, true)}
-            onRestoreBackup={(restored) => setProgress(restored)}
+            onImportProgress={(imported) => {
+              progressRef.current = imported;
+              saveProgress(imported);
+              setProgress(imported);
+            }}
             onResetProgress={handleResetProgress}
+            onPracticeWeakSpots={(mode) => handleLaunchGame(mode, true)}
           />
         )}
 
         {view === 'recap' && lastSession && (
           <StudyRecapView
             session={lastSession}
-            onPlayAgain={(mode) => handleLaunchGame(mode, selection.weakSpotOnly)}
-            onRetryWeakSpots={() => handleLaunchGame('boss-duel', true)}
-            onBackToHub={() => setView('hub')}
+            onPlayAgain={() => handleLaunchGame(lastSession.game, lastSession.weakSpotOnly)}
+            onOpenVault={() => {
+              sfx.click();
+              setView('vault');
+            }}
+            onBackHub={() => setView('hub')}
           />
         )}
       </main>
 
-      <footer className="border-t-2 border-[#DFD3BC] bg-[#FAF5EA] py-5 text-xs text-[#6A5F4D]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
-          <p className="font-medium">
-            StudyFort · Cambridge-Aligned Offline Study Kingdom · Built for{' '}
-            <strong className="text-[#1C241E]">Cosmo Hacks 2026</strong> (Middle &amp; High School
-            Division)
-          </p>
+      <footer className="border-t border-white/10 bg-[#091014] px-4 py-4 text-xs text-slate-400">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong className="text-slate-200">StudyFort 3D</strong> · Cosmo Hacks 2026 (Middle &
+            High School Division) · 100% Offline WebGL 3D · Zero Runtime AI APIs
+          </div>
           <button
             type="button"
             onClick={() => setShowDisclosure(true)}
-            className="inline-flex items-center gap-1 font-bold text-[#4E4638] transition hover:text-[#1F7A4C] cursor-pointer"
+            className="inline-flex items-center gap-1 font-bold text-[#F5B731] hover:underline cursor-pointer"
           >
             <Info className="h-3.5 w-3.5" />
-            AI &amp; Curriculum Disclosure
+            Cosmo Hacks AI & Credits Disclosure
           </button>
         </div>
       </footer>
 
       {showDisclosure && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C241E]/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="animate-pop-in w-full max-w-lg rounded-3xl border-[3px] border-[#8C6A43] bg-[#FFFDF8] p-6 shadow-[0_10px_0_#5C4428]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="animate-pop w-full max-w-lg rounded-3xl border-2 border-white/15 bg-[#0F1B22] p-6 text-slate-200 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-[#1C241E]">
-                AI, Curriculum &amp; Credits Disclosure
+              <h2 className="font-display text-lg font-bold text-white">
+                AI Tools & Curriculum Disclosure
               </h2>
               <button
                 type="button"
                 onClick={() => setShowDisclosure(false)}
-                className="rounded-lg p-1 text-[#6A5F4D] hover:bg-[#EDE4D2] cursor-pointer"
-                aria-label="Close disclosure"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#4E4638]">
+            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-300">
               <p>
-                <strong>Runtime AI:</strong> None. StudyFort runs 100% locally and offline in your
-                browser with zero external API keys or servers.
+                <strong className="text-white">Runtime AI:</strong> None. StudyFort 3D runs 100%
+                offline in WebGL (Three.js) with zero external servers, logins, or API keys.
               </p>
               <p>
-                <strong>Cambridge Curriculum Alignment:</strong> All 300 original curated questions
-                (plus procedural Math &amp; CS generators) align with official Cambridge Lower
-                Secondary (0861/0862/0893/0860), IGCSE (0500/0580/0654/0478), and AS &amp; A Level
-                (9093/9709/9700-02/9618) syllabuses and CUP coursebooks. Independent student
-                project—not affiliated with Cambridge Assessment International Education.
+                <strong className="text-white">Development Assistance:</strong> AI coding tools
+                (Google Antigravity / Gemini) assisted during the Cosmo Hacks 2026 build window with
+                Three.js 3D scene engineering, React/TypeScript UI, and original Cambridge practice
+                question drafting. Direction, architecture choices, and review were led by the
+                student participant.
               </p>
               <p>
-                <strong>Development AI Disclosure:</strong> Per Cosmo Hacks 2026 official rules, AI
-                coding assistance was used during development for scaffolding, Canvas sprite
-                rendering, and question verification. Product vision, warm non-slop design
-                direction, 4-game lineup, Cambridge Year tiers, and testing were directed and
-                reviewed by the participant.
-              </p>
-              <p>
-                <strong>Open-Source Libraries:</strong> React, Vite, TypeScript, Tailwind CSS,
-                Lucide Icons, and vite-plugin-pwa. Audio is synthesized locally via the browser Web
-                Audio API.
+                <strong className="text-white">Curriculum Note:</strong> Independent practice items
+                aligned to Cambridge Pathway syllabuses (Years 7–13); not affiliated with Cambridge
+                Assessment International Education.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowDisclosure(false)}
-              className="btn-chunky mt-5 w-full rounded-xl bg-[#1F7A4C] py-2.5 text-sm font-extrabold text-white shadow-[0_3px_0_#135032] hover:bg-[#19673F] cursor-pointer"
-            >
-              Got it
-            </button>
           </div>
         </div>
       )}

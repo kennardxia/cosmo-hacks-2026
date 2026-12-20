@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react';
 import {
   AlertTriangle,
-  BarChart3,
-  BookMarked,
-  Compass,
+  Castle,
+  CheckCircle2,
+  Coins,
   Download,
   Flame,
   RotateCcw,
+  Save,
   Shield,
+  Sparkles,
   Swords,
-  Target,
   Trophy,
   Upload,
+  Zap,
 } from 'lucide-react';
 import type { GameModeId, PlayerProgress } from '../types';
-import { computeRank, SUBJECTS, SUBJECT_MAP, YEAR_TIERS, YEAR_TIER_MAP } from '../config/subjects';
+import { SUBJECTS, YEAR_TIERS, computeRank } from '../config/subjects';
 import { BUILT_IN_QUESTIONS, getBuiltInPool } from '../data';
 import {
   downloadProgressBackup,
@@ -25,385 +27,384 @@ import {
 
 interface ProgressViewProps {
   progress: PlayerProgress;
-  onPracticeWeakSpots: (mode: GameModeId) => void;
-  onRestoreBackup: (restored: PlayerProgress) => void;
+  onImportProgress: (next: PlayerProgress) => void;
   onResetProgress: () => void;
+  onPracticeWeakSpots: (mode: GameModeId) => void;
 }
 
 const GAME_LABELS: Record<GameModeId, string> = {
-  'tower-defense': 'Kingdom Bastion TD',
-  'boss-duel': 'Colosseum Boss Duel',
-  'dungeon-escape': 'Dungeon Escape',
-  'meteor-defender': 'Meteor Defender',
+  'td-3d': 'Bastion 3D TD',
+  'runner-3d': 'Sky Runner 3D',
+  'arena-3d': 'Arena Survivors 3D',
 };
 
 export function ProgressView({
   progress,
-  onPracticeWeakSpots,
-  onRestoreBackup,
+  onImportProgress,
   onResetProgress,
+  onPracticeWeakSpots,
 }: ProgressViewProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const rank = computeRank(progress.xp);
+  const overallStats = getPoolStats(BUILT_IN_QUESTIONS, progress);
   const weakSpots = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress);
-  const overallAcc =
+  const overallAccuracy =
     progress.totalAnswered > 0
       ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100)
       : 0;
-  const rank = computeRank(progress.xp);
-  const lastSavedText = new Date(progress.lastUpdated).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const savedAtLabel = progress.lastUpdated
+    ? new Date(progress.lastUpdated).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Just now';
+
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = parseProgressBackup(String(reader.result ?? ''));
-      if (!res.progress) {
-        setBackupMsg({ ok: false, text: res.error ?? 'Invalid save file.' });
-        return;
+    try {
+      const text = await file.text();
+      const parsed = parseProgressBackup(text);
+      if (!parsed.progress) {
+        setStatusMsg({ ok: false, text: parsed.error ?? 'Invalid save file.' });
+      } else {
+        onImportProgress(parsed.progress);
+        setStatusMsg({ ok: true, text: `Restored save from ${file.name}!` });
       }
-      onRestoreBackup(res.progress);
-      setBackupMsg({
-        ok: true,
-        text: `Save restored! (${res.progress.xp} XP, ${res.progress.totalAnswered} answers loaded)`,
-      });
-    };
-    reader.readAsText(file);
+    } catch {
+      setStatusMsg({ ok: false, text: 'Could not read selected file.' });
+    }
     e.target.value = '';
   };
 
-  const confirmReset = () => {
-    if (
-      window.confirm(
-        'Reset all local StudyFort progress, XP, streaks, and high scores? Export a backup first if you want to keep it.'
-      )
-    ) {
-      onResetProgress();
-      setBackupMsg({ ok: true, text: 'All local progress has been reset cleanly.' });
-    }
-  };
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-6 sm:py-10">
-      {/* Header + Save Controls */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      {/* Header + Save Backup Toolbar */}
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display flex items-center gap-2 text-2xl font-bold text-[#1C241E] sm:text-3xl">
-            <BarChart3 className="h-7 w-7 text-[#1F7A4C]" />
-            Progress &amp; Save Profile
+          <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            Progress & Cambridge Mastery
           </h1>
-          <p className="mt-1 text-sm font-medium text-[#5A5243]">
-            Auto-saved locally in your browser (last saved at{' '}
-            <strong className="font-mono text-[#1C241E]">{lastSavedText}</strong>). Export a save
-            backup anytime to move across devices!
-          </p>
+          <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+            <Save className="h-3.5 w-3.5" />
+            Save v4 auto-saved offline · Last sync: {savedAtLabel}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
           <button
             type="button"
             onClick={() => {
               downloadProgressBackup(progress);
-              setBackupMsg({ ok: true, text: 'Downloaded StudyFort JSON save backup!' });
+              setStatusMsg({ ok: true, text: 'Downloaded StudyFort 3D JSON save backup!' });
             }}
-            className="btn-chunky inline-flex items-center gap-1.5 rounded-xl bg-[#1F7A4C] px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_3px_0_#135032] hover:bg-[#19673F] cursor-pointer"
+            className="btn-game inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-white/15 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export Save
+            <Download className="h-3.5 w-3.5 text-[#22C55E]" />
+            Export Save (.json)
           </button>
+
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="btn-chunky inline-flex items-center gap-1.5 rounded-xl border-2 border-[#D7C9AE] bg-[#FFFDF8] px-3.5 py-2 text-xs font-extrabold text-[#3B3226] shadow-[0_3px_0_#CBBBA0] hover:bg-[#FAF5EA] cursor-pointer"
+            className="btn-game inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-white/15 cursor-pointer"
           >
-            <Upload className="h-3.5 w-3.5 text-[#0F6CBD]" />
+            <Upload className="h-3.5 w-3.5 text-[#38BDF8]" />
             Restore Save
           </button>
-          <button
-            type="button"
-            onClick={confirmReset}
-            className="btn-chunky inline-flex items-center gap-1.5 rounded-xl border-2 border-[#E7B5A5] bg-[#FBEAE4] px-3 py-2 text-xs font-extrabold text-[#9E3520] hover:bg-[#F6D5CA] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
-        </div>
-      </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleRestoreFile}
+            className="hidden"
+          />
 
-      {backupMsg && (
-        <div
-          className={`rounded-2xl border-2 px-4 py-3 text-xs font-bold ${
-            backupMsg.ok
-              ? 'border-[#1F7A4C] bg-[#E3F5EB] text-[#145333]'
-              : 'border-[#C84B31] bg-[#FBEAE4] text-[#9E3520]'
-          }`}
-        >
-          {backupMsg.text}
-        </div>
-      )}
-
-      {/* Scholar Rank & Overall Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="game-card rounded-2xl p-4">
-          <p className="text-xs font-bold text-[#7B6F5B]">Scholar Rank</p>
-          <p className="font-display mt-1 text-xl font-bold text-[#1C241E]">
-            Lv.{rank.level} · {rank.title}
-          </p>
-          <p className="font-mono text-[11px] font-bold text-[#1F7A4C]">{progress.xp} XP</p>
-        </div>
-        <div className="game-card rounded-2xl p-4">
-          <p className="text-xs font-bold text-[#7B6F5B]">Overall Accuracy</p>
-          <p className="font-display mt-1 text-2xl font-bold text-[#1F7A4C]">{overallAcc}%</p>
-          <p className="text-[11px] font-medium text-[#6A5F4D]">
-            {progress.totalCorrect}/{progress.totalAnswered} correct
-          </p>
-        </div>
-        <div className="game-card rounded-2xl p-4">
-          <p className="flex items-center gap-1 text-xs font-bold text-[#7B6F5B]">
-            <Flame className="h-3.5 w-3.5 text-[#C84B31]" /> Best / Daily Streak
-          </p>
-          <p className="font-display mt-1 text-2xl font-bold text-[#C84B31]">
-            {progress.bestStreak}{' '}
-            <span className="text-base text-[#7B6F5B]">/ {progress.dailyStreak}d</span>
-          </p>
-          <p className="text-[11px] font-medium text-[#6A5F4D]">quiz streak / study days</p>
-        </div>
-        <div className="game-card rounded-2xl p-4">
-          <p className="flex items-center gap-1 text-xs font-bold text-[#7B6F5B]">
-            <Trophy className="h-3.5 w-3.5 text-[#D98A1C]" /> Runs Won
-          </p>
-          <p className="font-display mt-1 text-2xl font-bold text-[#D98A1C]">
-            {progress.gamesWon}/{progress.gamesPlayed}
-          </p>
-          <p className="text-[11px] font-medium text-[#6A5F4D]">across all 4 modes</p>
-        </div>
-      </div>
-
-      {/* 4-Game Personal Best Records */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="game-card-soft rounded-2xl p-3.5">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#145333]">
-            <Shield className="h-4 w-4 text-[#1F7A4C]" /> Bastion TD
-          </p>
-          <p className="font-display mt-1 text-xl font-bold text-[#1C241E]">
-            Wave {progress.tdBestWave}/10
-          </p>
-          <p className="text-[11px] text-[#6A5F4D]">
-            {progress.tdMapsCleared.length}/3 biome maps won
-          </p>
-        </div>
-        <div className="game-card-soft rounded-2xl p-3.5">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#9E3520]">
-            <Swords className="h-4 w-4 text-[#C84B31]" /> Boss Duel
-          </p>
-          <p className="font-display mt-1 text-xl font-bold text-[#1C241E]">
-            {progress.duelBestScore.toLocaleString()}
-          </p>
-          <p className="text-[11px] text-[#6A5F4D]">highest duel score</p>
-        </div>
-        <div className="game-card-soft rounded-2xl p-3.5">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#9A5F0C]">
-            <Compass className="h-4 w-4 text-[#D98A1C]" /> Dungeon Escape
-          </p>
-          <p className="font-display mt-1 text-xl font-bold text-[#1C241E]">
-            {progress.dungeonBestRooms}/5 Floors
-          </p>
-          <p className="text-[11px] text-[#6A5F4D]">deepest expedition</p>
-        </div>
-        <div className="game-card-soft rounded-2xl p-3.5">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#0A4B84]">
-            <Target className="h-4 w-4 text-[#0F6CBD]" /> Meteor Defender
-          </p>
-          <p className="font-display mt-1 text-xl font-bold text-[#1C241E]">
-            {progress.meteorBestScore.toLocaleString()}
-          </p>
-          <p className="text-[11px] text-[#6A5F4D]">highest arcade score</p>
-        </div>
-      </div>
-
-      {/* Mastery Matrix: 4 Subjects x 3 Cambridge Years */}
-      <div className="game-card rounded-3xl p-5 sm:p-6">
-        <h2 className="font-display mb-4 text-xl font-bold text-[#1C241E]">
-          Cambridge Subject × Year Mastery Matrix ({BUILT_IN_QUESTIONS.length} Questions)
-        </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-separate border-spacing-y-2 text-sm">
-            <thead>
-              <tr className="text-left text-xs font-extrabold uppercase tracking-wider text-[#7B6F5B]">
-                <th className="px-3 pb-1">Subject</th>
-                {YEAR_TIERS.map((tier) => (
-                  <th key={tier.id} className="px-3 pb-1">
-                    {tier.label}{' '}
-                    <span className="font-semibold text-[#9B907E]">({tier.pathwayName})</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {SUBJECTS.map((s) => (
-                <tr key={s.id}>
-                  <td className="rounded-l-xl border-y border-l border-[#E2D6BF] bg-[#FAF5EA] px-3 py-3 font-extrabold text-[#1C241E]">
-                    {s.name}
-                  </td>
-                  {YEAR_TIERS.map((tier, ti) => {
-                    const stats = getPoolStats(getBuiltInPool(s.id, tier.id), progress);
-                    const pct =
-                      stats.total > 0 ? Math.round((stats.mastered / stats.total) * 100) : 0;
-                    const code = s.syllabuses[tier.id].code;
-                    return (
-                      <td
-                        key={tier.id}
-                        className={`border-y border-[#E2D6BF] bg-[#FAF5EA] px-3 py-3 ${
-                          ti === YEAR_TIERS.length - 1 ? 'rounded-r-xl border-r' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-extrabold text-[#1C241E]">
-                            {stats.mastered}/{stats.total}{' '}
-                            <span className="text-[10px] font-semibold text-[#7B6F5B]">({code})</span>
-                          </span>
-                          {stats.weakSpots > 0 ? (
-                            <span className="font-mono text-[10px] font-extrabold text-[#C84B31]">
-                              {stats.weakSpots} weak
-                            </span>
-                          ) : (
-                            <span className="font-mono text-[10px] font-bold text-[#7B6F5B]">
-                              {pct}%
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full border border-[#D7C9AE] bg-[#EDE4D2]">
-                          <div
-                            className={`h-full rounded-full ${s.barClass}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Weak-Spot Queue */}
-      <div className="game-card rounded-3xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[#1C241E]">
-            <AlertTriangle className="h-5 w-5 text-[#C84B31]" />
-            Weak-Spot Queue ({weakSpots.length})
-          </h2>
-          {weakSpots.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EF5B3B]/40 bg-[#EF5B3B]/15 px-3 py-2 text-xs font-bold text-[#FFB09E] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 rounded-xl border border-[#EF5B3B] bg-[#2A0E0A] px-3 py-1.5 text-xs">
+              <span className="font-bold text-[#FFB09E]">Reset all?</span>
               <button
                 type="button"
-                onClick={() => onPracticeWeakSpots('boss-duel')}
-                className="btn-chunky inline-flex items-center gap-1 rounded-xl bg-[#C84B31] px-3 py-1.5 text-xs font-extrabold text-white shadow-[0_3px_0_#8E2F1C] hover:bg-[#B23F27] cursor-pointer"
+                onClick={() => {
+                  onResetProgress();
+                  setConfirmReset(false);
+                  setStatusMsg({ ok: true, text: 'Save progress cleared.' });
+                }}
+                className="rounded-lg bg-[#EF5B3B] px-2 py-0.5 font-extrabold text-white cursor-pointer"
               >
-                <Swords className="h-3.5 w-3.5" />
-                Boss Duel
+                Yes
               </button>
               <button
                 type="button"
-                onClick={() => onPracticeWeakSpots('meteor-defender')}
-                className="btn-chunky inline-flex items-center gap-1 rounded-xl bg-[#0F6CBD] px-3 py-1.5 text-xs font-extrabold text-white shadow-[0_3px_0_#0A4B84] hover:bg-[#0D5CA3] cursor-pointer"
+                onClick={() => setConfirmReset(false)}
+                className="rounded-lg bg-white/15 px-2 py-0.5 font-bold text-white cursor-pointer"
               >
-                <Target className="h-3.5 w-3.5" />
-                Meteor Defender
-              </button>
-              <button
-                type="button"
-                onClick={() => onPracticeWeakSpots('tower-defense')}
-                className="btn-chunky inline-flex items-center gap-1 rounded-xl bg-[#1F7A4C] px-3 py-1.5 text-xs font-extrabold text-white shadow-[0_3px_0_#135032] hover:bg-[#19673F] cursor-pointer"
-              >
-                <Shield className="h-3.5 w-3.5" />
-                Bastion TD
+                No
               </button>
             </div>
           )}
         </div>
-
-        {weakSpots.length === 0 ? (
-          <p className="mt-3 text-sm font-medium text-[#6A5F4D]">
-            Zero weak spots right now! Missed Cambridge questions appear here and stay queued until
-            answered right twice in a row.
-          </p>
-        ) : (
-          <div className="mt-4 space-y-2.5">
-            {weakSpots.map((q) => {
-              const stat = progress.questionStats[q.id];
-              const sMeta = SUBJECT_MAP[q.subject];
-              const yMeta = YEAR_TIER_MAP[q.yearTier];
-              return (
-                <div
-                  key={q.id}
-                  className="rounded-2xl border-2 border-[#E2D6BF] bg-[#FAF5EA] p-4"
-                >
-                  <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className={`rounded-full border px-2 py-0.5 font-extrabold ${sMeta.badgeClass}`}>
-                      {sMeta.shortName} · {yMeta.shortLabel}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#A3CEF5] bg-[#E3F1FD] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0A4B84]">
-                      <BookMarked className="h-3 w-3" />
-                      {q.topic}
-                    </span>
-                    <span className="font-mono font-bold text-[#6A5F4D]">
-                      Recovery streak: {stat?.streak ?? 0}/2
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-[#1C241E]">{q.question}</p>
-                  <p className="mt-1 text-xs font-medium text-[#5A5243]">{q.explanation}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      {/* Recent Runs */}
-      {progress.recentSessions.length > 0 && (
-        <div className="game-card rounded-3xl p-5 sm:p-6">
-          <h2 className="font-display mb-3 text-xl font-bold text-[#1C241E]">Recent Game Runs</h2>
-          <div className="space-y-2">
-            {progress.recentSessions.slice(0, 8).map((s) => (
-              <div
-                key={s.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2D6BF] bg-[#FAF5EA] px-4 py-2.5 text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      s.victory ? 'bg-[#1F7A4C]' : 'bg-[#C84B31]'
-                    }`}
-                  />
-                  <span className="font-extrabold text-[#1C241E]">{GAME_LABELS[s.game]}</span>
-                  <span className="font-medium text-[#6A5F4D]">{s.deckTitle}</span>
-                </div>
-                <div className="flex items-center gap-3 font-mono font-bold text-[#3B3226]">
-                  <span>{s.score.toLocaleString()} pts</span>
-                  <span className="text-[#1F7A4C]">
-                    {s.correct}/{s.answered}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+      {statusMsg && (
+        <div
+          className={`mb-5 rounded-2xl border px-4 py-2.5 text-xs font-bold ${
+            statusMsg.ok
+              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+              : 'border-[#EF5B3B]/45 bg-[#EF5B3B]/15 text-[#FFB09E]'
+          }`}
+        >
+          {statusMsg.text}
         </div>
       )}
+
+      {/* Top KPI Cards */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="hud-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span>Scholar Rank</span>
+            <Sparkles className="h-4 w-4 text-[#38BDF8]" />
+          </div>
+          <div className="mt-1 font-display text-xl font-bold text-white">
+            Lv.{rank.level} · {rank.title}
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#F5B731]"
+              style={{ width: `${rank.pct}%` }}
+            />
+          </div>
+          <div className="mt-1 font-mono text-[11px] text-slate-400">
+            {progress.xp} XP · {progress.dailyStreak}d Streak
+          </div>
+        </div>
+
+        <div className="hud-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span>Accuracy & Streak</span>
+            <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
+          </div>
+          <div className="mt-1 font-display text-2xl font-bold text-white">{overallAccuracy}%</div>
+          <div className="mt-1 text-xs text-slate-400">
+            {progress.totalCorrect}/{progress.totalAnswered} right · Best {progress.bestStreak}×
+          </div>
+        </div>
+
+        <div className="hud-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span>3D Vault & Coins</span>
+            <Coins className="h-4 w-4 text-[#F5B731]" />
+          </div>
+          <div className="mt-1 font-display text-2xl font-bold text-[#FFD97D]">
+            {progress.coins} Coins
+          </div>
+          <div className="mt-1 text-xs text-slate-400">
+            <Shield className="mr-1 inline h-3.5 w-3.5 text-sky-300" />
+            {progress.unlockedSkins.length}/6 3D Hero Skins unlocked
+          </div>
+        </div>
+
+        <div className="hud-card rounded-2xl p-4">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+            <span>300-Question Bank</span>
+            <Trophy className="h-4 w-4 text-[#F5B731]" />
+          </div>
+          <div className="mt-1 font-display text-2xl font-bold text-white">
+            {overallStats.mastered}/{overallStats.total}
+          </div>
+          <div className="mt-1 text-xs text-slate-400">
+            {progress.gamesWon}/{progress.gamesPlayed} 3D runs won
+          </div>
+        </div>
+      </div>
+
+      {/* 3D Game High-Score Strip */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="hud-card flex items-center gap-3 rounded-2xl p-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#22C55E]/20 text-[#22C55E]">
+            <Castle className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-slate-400">Bastion 3D TD</div>
+            <div className="font-display text-lg font-bold text-white">
+              Wave {progress.tdBestWave}/10
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {progress.tdMapsCleared.length}/3 3D Biomes conquered
+            </div>
+          </div>
+        </div>
+
+        <div className="hud-card flex items-center gap-3 rounded-2xl p-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5B731]/20 text-[#F5B731]">
+            <Zap className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-slate-400">Sky Runner 3D</div>
+            <div className="font-display text-lg font-bold text-white">
+              {progress.runnerBestScore.toLocaleString()} pts
+            </div>
+            <div className="text-[11px] text-slate-400">4-lane 3D Quiz Gate high score</div>
+          </div>
+        </div>
+
+        <div className="hud-card flex items-center gap-3 rounded-2xl p-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EF5B3B]/20 text-[#EF5B3B]">
+            <Swords className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-slate-400">Arena Survivors 3D</div>
+            <div className="font-display text-lg font-bold text-white">
+              {progress.arenaBestScore.toLocaleString()} pts
+            </div>
+            <div className="text-[11px] text-slate-400">360° 3D Colosseum high score</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Cambridge Subject x Year Mastery Matrix */}
+      <section className="hud-card mb-6 overflow-x-auto rounded-3xl p-5">
+        <h2 className="mb-3 font-display text-lg font-bold text-white">
+          Cambridge Syllabus Mastery Matrix (300 Curated Questions)
+        </h2>
+        <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-white/10 text-slate-400">
+              <th className="py-2 pr-3 font-bold">Subject</th>
+              {YEAR_TIERS.map((y) => (
+                <th key={y.id} className="px-3 py-2 font-bold">
+                  {y.label} ({y.pathwayName})
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {SUBJECTS.map((s) => (
+              <tr key={s.id} className="border-b border-white/5 last:border-0">
+                <td className="py-3 pr-3 font-display text-sm font-bold text-white">{s.name}</td>
+                {YEAR_TIERS.map((y) => {
+                  const st = getPoolStats(getBuiltInPool(s.id, y.id), progress);
+                  const pct = st.total > 0 ? Math.round((st.mastered / st.total) * 100) : 0;
+                  return (
+                    <td key={y.id} className="px-3 py-3">
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="font-bold text-slate-200">
+                          {st.mastered}/{st.total}
+                        </span>
+                        <span className="text-slate-400">{s.syllabuses[y.id].code}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className={`h-full rounded-full ${s.barClass}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {/* Weak-Spot Queue & Recent Runs */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="hud-card rounded-3xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+              <AlertTriangle className="h-5 w-5 text-[#EF5B3B]" />
+              Weak-Spot Queue ({weakSpots.length})
+            </h2>
+            {weakSpots.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onPracticeWeakSpots('runner-3d')}
+                className="btn-game rounded-xl bg-[#EF5B3B] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                Drill in Sky Runner 3D
+              </button>
+            )}
+          </div>
+          {weakSpots.length === 0 ? (
+            <p className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+              No active Weak Spots! Any missed Cambridge question appears here and clears once you answer it right 2× in a row.
+            </p>
+          ) : (
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              {weakSpots.map((q) => (
+                <div
+                  key={q.id}
+                  className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs"
+                >
+                  <span className="rounded bg-[#EF5B3B]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#FFB09E]">
+                    {q.topic}
+                  </span>
+                  <div className="mt-1 font-semibold text-white">{q.question}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="hud-card rounded-3xl p-5">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-white">
+            <Flame className="h-5 w-5 text-[#F5B731]" />
+            Recent 3D Runs ({progress.recentSessions.length})
+          </h2>
+          {progress.recentSessions.length === 0 ? (
+            <p className="rounded-2xl border border-white/10 bg-white/5 p-4 text-xs text-slate-400">
+              No completed runs yet — launch Bastion 3D TD, Sky Runner 3D, or Arena Survivors 3D to record your first run!
+            </p>
+          ) : (
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              {progress.recentSessions.map((run) => (
+                <div
+                  key={run.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <div className="font-bold text-white">
+                      {GAME_LABELS[run.game]}{' '}
+                      <span
+                        className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-extrabold ${
+                          run.victory
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-[#EF5B3B]/20 text-[#FFB09E]'
+                        }`}
+                      >
+                        {run.victory ? 'WIN' : 'RUN'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400">{run.deckTitle}</div>
+                  </div>
+                  <div className="text-right font-mono">
+                    <div className="font-extrabold text-[#FFD97D]">{run.score} pts</div>
+                    <div className="text-[10px] text-slate-400">
+                      {run.correct}/{run.answered} Qs
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

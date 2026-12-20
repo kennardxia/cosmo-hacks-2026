@@ -1,71 +1,56 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowRight,
-  BookMarked,
-  CheckCircle2,
-  Coins,
-  Flame,
-  Sparkles,
-  X,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Flame, Sparkles, X, XCircle } from 'lucide-react';
 import type { ShuffledQuestion } from '../utils/quizPicker';
 
 interface QuizModalProps {
   question: ShuffledQuestion;
   streak: number;
   title?: string;
-  goldPreview?: number;
-  onAnswered: (isCorrect: boolean, elapsedMs: number) => { rewardLabel: string };
+  rewardPreview: string;
+  onAnswered: (isCorrect: boolean) => { rewardLabel: string };
   onContinue: () => void;
-  onClose?: () => void;
-  allowSkipClose?: boolean;
+  onCancel?: () => void;
 }
 
-const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
+const KEYS = ['A', 'B', 'C', 'D'] as const;
 
 export function QuizModal({
   question,
   streak,
-  title = 'Quiz Challenge',
-  goldPreview,
+  title = 'Cambridge Knowledge Forge',
+  rewardPreview,
   onAnswered,
   onContinue,
-  onClose,
-  allowSkipClose = true,
+  onCancel,
 }: QuizModalProps) {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [rewardLabel, setRewardLabel] = useState<string>('');
-  const [startTime] = useState<number>(() => performance.now());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [rewardLabel, setRewardLabel] = useState('');
 
-  const answered = selectedIdx !== null;
-  const isCorrect = selectedIdx === question.correctIndex;
+  const isCorrect = selected !== null && selected === question.correctIndex;
 
   const choose = (idx: number) => {
-    if (answered) return;
-    setSelectedIdx(idx);
-    const elapsed = performance.now() - startTime;
-    const res = onAnswered(idx === question.correctIndex, elapsed);
+    if (selected !== null) return;
+    setSelected(idx);
+    const res = onAnswered(idx === question.correctIndex);
     setRewardLabel(res.rewardLabel);
   };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (answered) {
+      if (selected !== null) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onContinue();
         }
         return;
       }
-      const key = e.key.toLowerCase();
+      const k = e.key.toLowerCase();
       const map: Record<string, number> = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
-      if (key in map) {
+      if (k in map) {
         e.preventDefault();
-        choose(map[key]);
-      } else if (key === 'escape' && allowSkipClose && onClose) {
-        onClose();
+        choose(map[k]);
+      } else if (e.key === 'Escape' && onCancel) {
+        onCancel();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -73,135 +58,118 @@ export function QuizModal({
   });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C241E]/65 p-4 backdrop-blur-[3px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
-      <div className="animate-pop-in w-full max-w-xl overflow-hidden rounded-3xl border-[3px] border-[#8C6A43] bg-[#FFFDF8] shadow-[0_10px_0_#5C4428]">
-        {/* Header strip */}
-        <div className="flex items-center justify-between gap-2 border-b-2 border-[#E2D6BF] bg-[#FAF5EA] px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="animate-pop w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-[#F5B731]/55 bg-[#0F1B22] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#15252F] px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7C677] bg-[#FEF3D9] px-2.5 py-1 text-xs font-extrabold text-[#9A5F0C]">
-              <Sparkles className="h-3.5 w-3.5 text-[#D98A1C]" />
-              {title}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#A3CEF5] bg-[#E3F1FD] px-2.5 py-1 font-mono text-[11px] font-bold text-[#0A4B84]">
-              <BookMarked className="h-3 w-3" />
+            <span className="font-display text-sm font-bold text-[#F5B731]">{title}</span>
+            <span className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300">
               {question.source.topic}
             </span>
             {question.isWeakSpot && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#E7B5A5] bg-[#FBEAE4] px-2.5 py-1 text-xs font-bold text-[#9E3520]">
-                <AlertTriangle className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[#EF5B3B]/25 px-2 py-0.5 text-[11px] font-bold text-[#FFB09E]">
+                <AlertTriangle className="h-3 w-3" />
                 Weak Spot
               </span>
             )}
+          </div>
+
+          <div className="flex items-center gap-2">
             {streak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#E7B5A5] bg-[#FFF5F2] px-2.5 py-1 text-xs font-extrabold text-[#C84B31]">
-                <Flame className="h-3.5 w-3.5" />
-                {streak}
+              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2 py-0.5 text-xs font-extrabold text-[#FFD97D]">
+                <Flame className="h-3.5 w-3.5 text-[#F5B731]" />
+                {streak}×
               </span>
             )}
-            {goldPreview !== undefined && !answered && (
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#9A5F0C]">
-                <Coins className="h-3.5 w-3.5 text-[#D98A1C]" />+{goldPreview}g
-              </span>
+            <span className="rounded-lg bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-emerald-300">
+              {rewardPreview}
+            </span>
+            {onCancel && selected === null && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                aria-label="Close quiz"
+              >
+                <X className="h-4 w-4" />
+              </button>
             )}
           </div>
-          {allowSkipClose && onClose && !answered && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1 text-[#6A5F4D] transition hover:bg-[#EDE4D2] hover:text-[#1C241E] cursor-pointer"
-              aria-label="Close quiz"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
         </div>
 
-        {/* Question body */}
+        {/* Body */}
         <div className="p-5 sm:p-6">
-          <p className="font-display text-lg font-bold leading-snug text-[#1C241E] sm:text-xl">
+          <h2 className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
             {question.source.question}
-          </p>
+          </h2>
 
-          <div className="mt-5 grid gap-2.5">
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             {question.options.map((opt, idx) => {
-              const isPicked = selectedIdx === idx;
-              const isRight = idx === question.correctIndex;
-
-              let btnClass =
-                'border-[#D7C9AE] bg-[#FAF5EA] text-[#1C241E] hover:border-[#1F7A4C] hover:bg-[#F2FBF6]';
-              if (answered) {
-                if (isRight) {
-                  btnClass = 'border-[#1F7A4C] bg-[#E3F5EB] text-[#145333]';
-                } else if (isPicked && !isRight) {
-                  btnClass = 'border-[#C84B31] bg-[#FBEAE4] text-[#9E3520]';
+              let cls =
+                'border-white/12 bg-white/5 text-slate-100 hover:border-[#F5B731]/70 hover:bg-[#F5B731]/12';
+              if (selected !== null) {
+                if (idx === question.correctIndex) {
+                  cls = 'border-emerald-400 bg-emerald-500/25 text-white';
+                } else if (idx === selected) {
+                  cls = 'border-[#EF5B3B] bg-[#EF5B3B]/25 text-white';
                 } else {
-                  btnClass = 'border-[#E6DCC8] bg-[#FAF5EA]/50 text-[#9B907E]';
+                  cls = 'border-white/8 bg-white/3 text-slate-500';
                 }
               }
 
               return (
                 <button
-                  key={`${question.source.id}-${idx}`}
+                  key={idx}
                   type="button"
-                  disabled={answered}
+                  disabled={selected !== null}
                   onClick={() => choose(idx)}
-                  className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-sm font-semibold transition sm:text-base ${btnClass} ${
-                    answered ? 'cursor-default' : 'cursor-pointer active:translate-y-[1px]'
-                  }`}
+                  className={`flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#D7C9AE] bg-[#FFFDF8] font-mono text-xs font-extrabold text-[#3B3226]">
-                    {OPTION_KEYS[idx]}
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-black/35 font-mono text-xs font-extrabold text-[#F5B731]">
+                    {KEYS[idx]}
                   </span>
-                  <span className="flex-1">{opt}</span>
-                  {answered && isRight && <CheckCircle2 className="h-5 w-5 shrink-0 text-[#1F7A4C]" />}
-                  {answered && isPicked && !isRight && <XCircle className="h-5 w-5 shrink-0 text-[#C84B31]" />}
+                  <span className="text-sm font-semibold leading-snug">{opt}</span>
                 </button>
               );
             })}
           </div>
 
-          {answered && (
+          {selected !== null && (
             <div
-              className={`animate-pop-in mt-5 rounded-2xl border-2 p-4 ${
+              className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
                 isCorrect
-                  ? 'border-[#1F7A4C] bg-[#E3F5EB]'
-                  : 'border-[#C84B31] bg-[#FBEAE4]'
+                  ? 'border-emerald-400/40 bg-emerald-500/15'
+                  : 'border-[#EF5B3B]/45 bg-[#EF5B3B]/15'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className={`text-sm font-extrabold ${isCorrect ? 'text-[#145333]' : 'text-[#9E3520]'}`}>
-                  {isCorrect ? 'Spot on!' : 'Not quite — saved to Weak Spots'}
+              <div className="flex-1">
+                <div className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                  {isCorrect ? (
+                    <>
+                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+                      Correct! {rewardLabel}
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-4.5 w-4.5 text-[#FF8A70]" />
+                      Not quite — {rewardLabel || 'Saved to Weak Spots'}
+                    </>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  {question.source.explanation}
                 </p>
-                {rewardLabel && (
-                  <span className="rounded-full border border-[#E7C677] bg-[#FFFDF8] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#9A5F0C]">
-                    {rewardLabel}
-                  </span>
-                )}
               </div>
-              <p className="mt-1.5 text-sm font-medium leading-relaxed text-[#2A332B]">
-                {question.source.explanation}
-              </p>
               <button
                 type="button"
                 onClick={onContinue}
-                className="btn-chunky mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F7A4C] px-4 py-2.5 text-sm font-extrabold text-white shadow-[0_3px_0_#135032] transition hover:bg-[#19673F] cursor-pointer"
+                className="btn-game inline-flex items-center gap-1.5 rounded-xl bg-[#F5B731] px-4 py-2.5 font-display text-xs font-bold text-[#1A1204] shadow-[0_3px_0_#9A5F0C] cursor-pointer"
               >
-                Continue
-                <ArrowRight className="h-4 w-4" />
+                <Sparkles className="h-3.5 w-3.5" />
+                Back to 3D Action →
               </button>
             </div>
-          )}
-
-          {!answered && (
-            <p className="mt-4 text-center text-xs font-medium text-[#7B6F5B]">
-              Press <kbd className="rounded border border-[#D7C9AE] bg-[#FAF5EA] px-1.5 py-0.5 font-mono text-[#3B3226]">A–D</kbd> or{' '}
-              <kbd className="rounded border border-[#D7C9AE] bg-[#FAF5EA] px-1.5 py-0.5 font-mono text-[#3B3226]">1–4</kbd> to answer fast
-            </p>
           )}
         </div>
       </div>
