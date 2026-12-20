@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type {
   ActiveSelection,
   AppView,
@@ -12,6 +12,7 @@ import { BUILT_IN_QUESTIONS, resolveActivePool } from './data';
 import {
   createDefaultProgress,
   getWeakSpotQuestions,
+  hydrateDesktopProgress,
   loadProgress,
   recordAnswer,
   recordSession,
@@ -25,8 +26,8 @@ import { VaultView } from './components/VaultView';
 import { ProgressView } from './components/ProgressView';
 import { StudyRecapView } from './components/StudyRecapView';
 import { Td3DView } from './games/td-3d/Td3DView';
-import { Runner3DView } from './games/runner-3d/Runner3DView';
-import { Arena3DView } from './games/arena-3d/Arena3DView';
+import { SkyTiles3DView } from './games/skytiles-3d/SkyTiles3DView';
+import { BossRaid3DView } from './games/bossraid-3d/BossRaid3DView';
 
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => {
@@ -34,6 +35,7 @@ export default function App() {
     sfx.setMuted(loaded.muted);
     return loaded;
   });
+  const [desktopSavePath, setDesktopSavePath] = useState<string | undefined>(undefined);
   const progressRef = useRef<PlayerProgress>(progress);
   progressRef.current = progress;
 
@@ -46,6 +48,21 @@ export default function App() {
   const [runSeed, setRunSeed] = useState(1);
   const [lastSession, setLastSession] = useState<GameSessionResult | null>(null);
   const [showDisclosure, setShowDisclosure] = useState(false);
+
+  // Hydrate native Electron userData/studyfort-save.json on launch (migrates studyfort_save_v4 seamlessly)
+  useEffect(() => {
+    let active = true;
+    void hydrateDesktopProgress(progressRef.current).then(({ progress: hydrated, savePath }) => {
+      if (!active) return;
+      progressRef.current = hydrated;
+      setProgress(hydrated);
+      sfx.setMuted(hydrated.muted);
+      if (savePath) setDesktopSavePath(savePath);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     saveProgress(progress);
@@ -122,7 +139,7 @@ export default function App() {
   const weakSpotCount = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress).length;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0C1418] text-[#F4F7F5]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0C1418] text-[#F4F7F5]">
       <Navbar
         view={view}
         xp={progress.xp}
@@ -135,9 +152,13 @@ export default function App() {
           setView(next);
         }}
         onToggleMute={handleToggleMute}
+        onOpenDisclosure={() => {
+          sfx.click();
+          setShowDisclosure(true);
+        }}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 overflow-hidden">
         {view === 'hub' && (
           <HubView
             subject={selection.subject}
@@ -172,9 +193,9 @@ export default function App() {
           />
         )}
 
-        {view === 'runner-3d' && (
-          <Runner3DView
-            key={`run-${runSeed}`}
+        {view === 'skytiles-3d' && (
+          <SkyTiles3DView
+            key={`sky-${runSeed}`}
             subject={selection.subject}
             yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
@@ -187,9 +208,9 @@ export default function App() {
           />
         )}
 
-        {view === 'arena-3d' && (
-          <Arena3DView
-            key={`ar-${runSeed}`}
+        {view === 'bossraid-3d' && (
+          <BossRaid3DView
+            key={`raid-${runSeed}`}
             subject={selection.subject}
             yearTier={selection.yearTier}
             deckTitle={activeResolved.title}
@@ -209,6 +230,7 @@ export default function App() {
         {view === 'progress' && (
           <ProgressView
             progress={progress}
+            desktopSavePath={desktopSavePath}
             onImportProgress={(imported) => {
               progressRef.current = imported;
               saveProgress(imported);
@@ -232,54 +254,49 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-white/10 bg-[#091014] px-4 py-4 text-xs text-slate-400">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <div>
-            <strong className="text-slate-200">StudyFort 3D</strong> · Cosmo Hacks 2026 (Middle &
-            High School Division) · 100% Offline WebGL 3D · Zero Runtime AI APIs
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowDisclosure(true)}
-            className="inline-flex items-center gap-1 font-bold text-[#F5B731] hover:underline cursor-pointer"
-          >
-            <Info className="h-3.5 w-3.5" />
-            Cosmo Hacks AI & Credits Disclosure
-          </button>
-        </div>
-      </footer>
-
       {showDisclosure && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="animate-pop w-full max-w-lg rounded-3xl border-2 border-white/15 bg-[#0F1B22] p-6 text-slate-200 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-white">
-                AI Tools & Curriculum Disclosure
+                Cosmo Hacks 2026 — AI Tools & Credits Disclosure
               </h2>
               <button
                 type="button"
                 onClick={() => setShowDisclosure(false)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-white/10 cursor-pointer"
+                aria-label="Close disclosure"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-300">
               <p>
-                <strong className="text-white">Runtime AI:</strong> None. StudyFort 3D runs 100%
-                offline in WebGL (Three.js) with zero external servers, logins, or API keys.
+                <strong className="text-white">Division & Theme:</strong> Cosmo Hacks 2026 — Middle
+                &amp; High School Division · <em>Tech for Student &amp; Community Life</em>.
+              </p>
+              <p>
+                <strong className="text-white">Runtime AI:</strong> None. StudyFort 3D Desktop runs
+                100% offline inside Electron + Three.js WebGL with zero external servers, logins, or
+                runtime AI API keys.
+              </p>
+              <p>
+                <strong className="text-white">3D Asset Pipeline:</strong> Stylized low-poly
+                architecture and props were crafted with <code>sculta</code>, and rigged/animated
+                characters (Hero, TD enemies, Winged Dragon Boss, Subject Bosses) were built with{' '}
+                <code>bonedry</code> into local <code>.glb</code> bundles.
               </p>
               <p>
                 <strong className="text-white">Development Assistance:</strong> AI coding tools
-                (Google Antigravity / Gemini) assisted during the Cosmo Hacks 2026 build window with
-                Three.js 3D scene engineering, React/TypeScript UI, and original Cambridge practice
-                question drafting. Direction, architecture choices, and review were led by the
-                student participant.
+                (Google Antigravity / Gemini) assisted during the official build period with
+                Electron packaging, Three.js 3D engines, UI engineering, and drafting original
+                Cambridge practice items. Direction, architecture, testing, and final review were
+                led by the student participant.
               </p>
               <p>
-                <strong className="text-white">Curriculum Note:</strong> Independent practice items
-                aligned to Cambridge Pathway syllabuses (Years 7–13); not affiliated with Cambridge
-                Assessment International Education.
+                <strong className="text-white">Curriculum Disclaimer:</strong> Independent practice
+                questions aligned with Cambridge Pathway syllabuses (Years 7–13); not affiliated
+                with Cambridge Assessment International Education.
               </p>
             </div>
           </div>

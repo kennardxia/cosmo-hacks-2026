@@ -649,8 +649,9 @@ export class Td3DEngine {
             const m = obj as THREE.Mesh;
             if (m.isMesh && m.material instanceof THREE.MeshStandardMaterial) {
               if (m.name.includes('leaf_3') || m.name.includes('tier_3')) {
-                m.material = m.material.clone();
-                m.material.color.setHex(0xe0f2fe);
+                const clonedMat = m.material.clone();
+                clonedMat.color.setHex(0xe0f2fe);
+                m.material = clonedMat;
               }
             }
           });
