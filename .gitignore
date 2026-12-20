@@ -5,11 +5,22 @@ venv/
 __pycache__/
 *.pyc
 
-# Build outputs
+# Build & Desktop packaging outputs
 dist/
+dist-electron/
+release/
 build/
 .next/
 out/
+*.exe
+*.blockmap
+*.AppImage
+*.dmg
+
+# Local external 3D authoring tool repositories (never track in repo)
+sculta/
+bonedry/
+tools/generate-assets/previews/
 
 # Environment & secrets
 .env
