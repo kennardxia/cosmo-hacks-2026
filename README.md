@@ -3,18 +3,18 @@
 > **Built for Cosmo Hacks 2026**
 > - **Division:** Middle & High School (Ages 13–18)
 > - **Theme:** *Tech for Student & Community Life*
-> - **Format:** Offline-first Progressive Web App (runs in browser & installable on Android, iOS, and desktop)
+> - **Format:** 100% Offline-first Progressive Web App (runs in browser & installable on Android, iOS, and desktop)
 
 ## The Problem
-Many students struggle to stay motivated with passive flashcards, while popular quiz-game platforms rely on constant internet access, paid tiers, or live teacher lobbies. When connectivity drops or students want targeted exam revision by Cambridge Year and syllabus topic, they lose momentum.
+Passive flashcards lose students' attention quickly, while popular classroom quiz platforms depend on constant internet access, paid subscriptions, or live teacher lobbies. Students revising for **Cambridge Pathway** exams need an offline-first, genuinely fun multi-game hub that adapts to their Year level, targets weak syllabus concepts automatically, and never feels repetitive.
 
 ## The Solution
-**StudyFort** is a **100% offline-first, zero-API** study game hub aligned with the **Cambridge Pathway (Years 7–13)**. Students choose their **Cambridge Year tier** and **subject**, play two polished games sharing one unified economy and Weak-Spot tracker, earn gold and Speed Criticals by answering accurate syllabus-tagged questions, and share custom revision decks with classmates via a single URL link.
+**StudyFort** is a **100% offline-first, zero-API** fantasy-themed study game hub aligned with the **Cambridge Pathway (Years 7–13)** across **4 locked core subjects** (*English, Mathematics, Science, Computer Science*). Crafted in a warm sunlit parchment & storybook-kingdom UI (zero generic dark-purple templates), StudyFort features **4 distinct interactive games**, **300 original curated Cambridge questions + an infinite procedural Math & CS generator**, a **Fisher-Yates Shuffled-Bag Randomizer**, and a **resilient Save v3 & JSON Backup system**.
 
 ---
 
 ## Cambridge Curriculum & Coursebook Alignment
-All **144 original built-in questions** (12 per Subject × Year tier) map directly to official Cambridge syllabuses and Cambridge University Press coursebooks:
+All **300 curated built-in questions** (25 per Subject × Year tier) plus live procedural **Mathematics & Computer Science** generators map directly to official Cambridge syllabuses and Cambridge University Press (CUP) coursebooks:
 
 | Cambridge Year Tier | English | Mathematics | Science | Computer Science |
 | :--- | :--- | :--- | :--- | :--- |
@@ -22,30 +22,40 @@ All **144 original built-in questions** (12 per Subject × Year tier) map direct
 | **Years 10–11** *(Cambridge IGCSE)* | **0500** — *IGCSE First Language English Coursebook* (Marian Cox, CUP) | **0580** — *IGCSE Mathematics Core & Extended Coursebook* (Karen Morrison & Nick Hamshaw, CUP) | **0654 / 0610 / 0620 / 0625** — *IGCSE Biology, Chemistry & Physics Coursebooks* (Jones, Harwood & Sang, CUP) | **0478** — *IGCSE & O Level Computer Science Coursebook* (Sarah Lawrey & Victoria Ellis, CUP) |
 | **Years 12–13** *(Cambridge AS & A Level)* | **9093** — *AS & A Level English Language Coursebook* (Mike Gould & Marilyn Rankin, CUP) | **9709** — *AS & A Level Mathematics Coursebooks* (Sue Pemberton & Julian Gilbey, CUP) | **9700 / 9701 / 9702** — *AS & A Level Biology, Chemistry & Physics Coursebooks* (Jones, Ryan & Sang, CUP) | **9618** — *AS & A Level Computer Science Coursebook* (Sylvia Langfield & Dave Duddell, CUP) |
 
-*Note: All practice questions are independently written for revision. StudyFort is a student hackathon project and is not affiliated with Cambridge Assessment International Education.*
+*Note: All practice questions are independently written for revision. StudyFort is an independent student hackathon project and is not affiliated with Cambridge Assessment International Education.*
 
 ---
 
-## Key Features
-1. **Bastion TD (HTML5 Canvas Tower Defense — 10 Waves)**
-   - Winding 12×7 fortress map with 3 distinct upgradeable turrets (Lv 1 → Lv 3 with live stat-delta previews):
-     - **Arcane Pulse (`1`):** long-range single-target sniper beam
-     - **Frost Spire (`2`):** multi-target chill & slow control
-     - **Mortar Forge (`3`):** arcing splash shells for enemy swarms
-   - **Integrated Quiz Gold Economy (`Q`):** pauses waves while you answer syllabus-tagged questions to earn gold + streak bonuses and instant explanations.
-   - **Next-Wave Enemy Preview**, **Weak-Spot Boss Waves** (Waves 3, 6, 9, 10), pause overlay (`Space`), `1×/2×` speed toggle, tower selling (`70%` refund), and synthesized SFX.
-2. **Boss Rush Arena (Fast 90-Second Duel)**
-   - Battle 4 subject-themed guardians (*Lexicon Golem*, *Apex Automaton*, *Bio-Titan*, *Null Sentinel*).
-   - Live **6-second Speed CRIT bar** for **1.6× Critical Damage**, combo overdrive streaks, and instant explanations on every round.
-3. **Smart Weak-Spot Queue (Local Spaced Retry)**
-   - Wrong answers are flagged in `localStorage` and prioritised in future Boss Waves and duels until answered correctly **2 times in a row**.
-4. **Custom Class Decks & Zero-Backend Share Links**
-   - Create offline revision packs from pipe-separated lines (`Question | Correct | Wrong1 | Wrong2 | Wrong3 | Explanation`), CSV, or JSON files.
-   - Share any deck with classmates or teachers using a **single URL hash link** (`#deck=...`)—no database, login, or server required.
-5. **Mastery Dashboard & End-Game Study Recap**
-   - Full Cambridge Subject × Year mastery matrix, accuracy, best streak, high scores, and syllabus-tagged review of every missed concept.
-6. **Offline-Ready PWA + Web Audio SFX**
-   - Workbox Service Worker (`vite-plugin-pwa`) enables full offline use and installation on Android, iOS, and desktop. All sound effects are synthesized via the browser Web Audio API (zero external audio files) with a persistent mute toggle.
+## 4 Interactive Games (One Unified Mastery System)
+1. **Kingdom Bastion TD (60 FPS Fantasy HTML5 Canvas Tower Defense)**
+   - **3 Selectable Biome Maps:** *Emerald Meadow* (winding river & wooden bridge), *Sunstone Canyon* (desert ridge), and *Frostbridge Keep* (snowy stronghold), each with **12 circular stone build pads**.
+   - **4 Hand-Drawn Fantasy Towers (Lv 1 → Lv 3):**
+     - **Archer Tower (`1`):** rapid feathered arrows with long range
+     - **Ice Obelisk (`2`):** frost shards that chill & slow enemy packs
+     - **Cannon Keep (`3`):** heavy mortar shells with splash damage
+     - **Storm Spire (`4`):** jagged chain lightning leaping across multiple enemies
+   - **5 Animated Enemy Characters:** *Goblin Scout, Skeleton Runner, Orc Brute, Iron Knight*, and the winged *Dragon Warlord Boss* (Boss Waves 3, 6, 9, 10 with live Boss HP banner).
+   - **Tactical Controls:** Tower targeting priority (`First` / `Strong` / `Close`), **Quiz-Streak Meteor Strike (`M`)** charged every 3 consecutive right answers, `Q` Quiz Gold overlay (auto-pauses combat), `Space` pause, `1×/2×` speed, and `70%` sell refund.
+2. **Colosseum Boss Duel (90-Second Action Arena)**
+   - Animated SVG **Scholar Knight** vs 4 subject-themed guardians (*Quill Warden*, *Brass Automaton*, *Alchemist Titan*, *Logic Colossus*) with sword lunge, shake, and floating damage popups.
+   - Live **6-second Speed CRIT bar** (**1.6× Critical Damage**) and **Heal / Shield Ward Potions** earned on every 3-answer combo streak.
+3. **Dungeon Escape (Branching 5-Floor Ancient Temple)**
+   - Choose your route on every floor between **Safe Paths** and **High-Risk Treasure / Trap Chambers**.
+   - Manage **Torches** and collect **Relic Keys** to unlock the **Royal Crown Seal** on Floor 5.
+4. **Meteor Defender (60 FPS Sky Arcade Shooter)**
+   - Defend a hillside village across **10 escalating waves** by clicking falling flaming **`A / B / C / D`** meteors directly on the canvas (or pressing `A–D` / `1–4`) to aim and fire the central watchtower cannon before impact.
+
+---
+
+## Randomized Question Engine & Save Progress System
+- **True Shuffled-Bag Randomizer (`RandomQuestionDeck`):** Uses Fisher-Yates shuffling so every run starts on an unpredictable question, shuffles all 4 options on every draw, and cycles through all 25 curated questions before any repeat.
+- **Procedural Math & CS Engine:** Mixes dynamically generated Cambridge Mathematics (`0862` / `0580` / `9709`: equations, percentages, gradients, 3-figure bearings, circle theorems, quadratics, calculus, SUVAT, binomial expectation) and Computer Science (`0860` / `0478` / `9618`: binary, hex, 8-bit even parity, two's complement, hash modulo slots, RPN) questions into runs for virtually endless variety.
+- **Save Progress v3 & Portable JSON Backup:**
+  - Immediate auto-save to `localStorage` (`studyfort_save_v3`, with automatic migration from legacy saves) on every single answered question and completed run.
+  - Tracks **Scholar Rank (8 Tiers)**, **XP**, **Daily Study Streak**, **4-game personal bests**, **300-question Cambridge Subject × Year Mastery Matrix**, and **Recent Runs**.
+  - **Smart Weak-Spot Spaced Retry:** Missed static questions enter the Weak-Spot Queue and clear only after **2 correct answers in a row**.
+  - **Export Save / Restore Save (`.json`):** Back up or transfer your entire study record offline between devices with one click inside the **Progress** dashboard.
+- **Offline-Ready PWA + Synthesized Web Audio SFX:** Powered by Workbox (`vite-plugin-pwa`) and zero-asset Web Audio API synthesis with a persistent mute toggle.
 
 ---
 
@@ -68,26 +78,32 @@ npm run preview
 ## Architecture
 ```text
 src/
-  config/subjects.ts           # 4 locked subjects, 3 Cambridge Year tiers, syllabus & CUP textbook metadata
-  data/                        # 144 original Cambridge-aligned questions (english, math, science, cs)
+  config/subjects.ts           # 4 locked subjects, 3 Cambridge Year tiers, CUP coursebooks & Scholar Ranks
+  data/
+    english.ts / englishExtra.ts   # 75 Cambridge English questions (0861 / 0500 / 9093)
+    math.ts / mathExtra.ts         # 75 Cambridge Math questions (0862 / 0580 / 9709)
+    science.ts / scienceExtra.ts   # 75 Cambridge Science questions (0893 / 0610-0625 / 9700-9702)
+    cs.ts / csExtra.ts             # 75 Cambridge CS questions (0860 / 0478 / 9618)
+    procedural.ts                  # On-the-fly Cambridge Math & CS question generator
   types/index.ts               # Strict TypeScript domain models
   utils/
-    audio.ts                   # Web Audio API sound synthesizer
-    deckCodec.ts               # Pipe/CSV/JSON parser & #deck= URL share codec
-    quizPicker.ts              # Weak-Spot priority picker & option shuffler
-    storage.ts                 # localStorage persistence, mastery & legacy migration
+    audio.ts                   # Web Audio API sound synthesizer (zero audio assets)
+    quizPicker.ts              # Fisher-Yates Shuffled-Bag Randomizer & Weak-Spot prioritiser
+    storage.ts                 # Save v3 auto-save, Weak-Spot tracker, JSON backup & legacy migration
   games/
-    tower-defense/             # 60 FPS Canvas TD engine, wave/tower specs & HUD
-    boss-rush/                 # 90s Boss Rush duel arena & Speed CRIT bar
-  components/                  # Navbar, Hub, QuizModal, DeckBuilder, Progress, Recap
+    tower-defense/             # Kingdom Bastion TD (3 maps, 4 towers, 5 enemies, Meteor Strike)
+    boss-duel/                 # Colosseum Boss Duel (animated SVG arena, CRIT bar, potions)
+    dungeon-escape/            # Dungeon Escape (5-floor branching temple expedition)
+    meteor-defender/           # Meteor Defender (60 FPS canvas village cannon shooter)
+  components/                  # Navbar (Play & Progress), HubView, QuizModal, ProgressView, StudyRecapView
 ```
 
 ## AI Tools Disclosure
 In accordance with **Cosmo Hacks 2026 Official Rules**:
 - **Runtime AI:** **None.** StudyFort uses zero external AI APIs, servers, or API keys at runtime.
-- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official build period to help scaffold the app, implement React/TypeScript UI and Canvas gameplay, and align original practice questions with official Cambridge syllabus topics. Scope, locked subjects, Cambridge Year tiers, design polish, and verification were directed and reviewed by the participant.
+- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official build period to help scaffold the app, design the Canvas/SVG game engines, and author/verify original practice questions aligned with Cambridge syllabus topics. Scope, locked subjects, Cambridge Year tiers, visual direction, game features, and final verification were directed and reviewed by the participant.
 
 ## Credits & Open-Source Libraries
 - [React](https://react.dev/) · [Vite](https://vite.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Tailwind CSS](https://tailwindcss.com/)
 - [Lucide Icons](https://lucide.dev/) · [vite-plugin-pwa](https://vite-pwa-org.netlify.app/)
-- Fonts: Google Fonts (*Space Grotesk*, *Plus Jakarta Sans*, *JetBrains Mono*) with offline system-font fallbacks.
+- Fonts: Google Fonts (*Fredoka*, *Plus Jakarta Sans*, *JetBrains Mono*) with offline system-font fallbacks.
