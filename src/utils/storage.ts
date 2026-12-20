@@ -5,8 +5,10 @@ import type {
   Question,
   QuestionStat,
 } from '../types';
+import { normalizeYearTier } from '../config/subjects';
 
-const STORAGE_KEY = 'studyfort_progress_v1';
+const STORAGE_KEY = 'studyfort_progress_v2';
+const LEGACY_KEY = 'studyfort_progress_v1';
 const MAX_RECENT_SESSIONS = 15;
 
 export function createDefaultProgress(): PlayerProgress {
@@ -24,18 +26,63 @@ export function createDefaultProgress(): PlayerProgress {
   };
 }
 
+function migrateCustomDeck(raw: unknown): CustomDeck | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const d = raw as Record<string, unknown>;
+  if (!d.id || !d.name || !Array.isArray(d.questions)) return null;
+  const yearTier = normalizeYearTier(String(d.yearTier ?? d.grade ?? 'y10-11'));
+  const questions: Question[] = (d.questions as Array<Record<string, unknown>>)
+    .filter((q) => q && typeof q.question === 'string' && Array.isArray(q.options))
+    .map((q, idx) => ({
+      id: String(q.id ?? `${d.id}_q${idx + 1}`),
+      subject: (q.subject as CustomDeck['subject']) ?? (d.subject as CustomDeck['subject']) ?? 'cs',
+      yearTier: normalizeYearTier(String(q.yearTier ?? q.grade ?? yearTier)),
+      topic: String(q.topic ?? 'Custom Deck'),
+      question: String(q.question),
+      options: q.options as [string, string, string, string],
+      answerIndex: Number(q.answerIndex ?? 0) as 0 | 1 | 2 | 3,
+      explanation: String(q.explanation ?? ''),
+      difficulty: (Number(q.difficulty ?? 2) as 1 | 2 | 3),
+      customDeckId: String(d.id),
+    }));
+  if (questions.length === 0) return null;
+  return {
+    id: String(d.id),
+    name: String(d.name),
+    subject: (d.subject as CustomDeck['subject']) ?? 'cs',
+    yearTier,
+    description: String(d.description ?? ''),
+    createdAt: Number(d.createdAt ?? Date.now()),
+    questions,
+  };
+}
+
 export function loadProgress(): PlayerProgress {
   if (typeof window === 'undefined') return createDefaultProgress();
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_KEY);
     if (!raw) return createDefaultProgress();
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const customDecks = Array.isArray(parsed.customDecks)
+      ? parsed.customDecks.map(migrateCustomDeck).filter((d): d is CustomDeck => d !== null)
+      : [];
+    const recentSessions = Array.isArray(parsed.recentSessions)
+      ? parsed.recentSessions.map((s) => ({
+          ...s,
+          yearTier: normalizeYearTier(
+            (s as unknown as { yearTier?: string; grade?: string }).yearTier ??
+              (s as unknown as { grade?: string }).grade
+          ),
+        }))
+      : [];
+
     return {
       ...createDefaultProgress(),
       ...parsed,
       questionStats: parsed.questionStats ?? {},
-      customDecks: Array.isArray(parsed.customDecks) ? parsed.customDecks : [],
-      recentSessions: Array.isArray(parsed.recentSessions) ? parsed.recentSessions : [],
+      customDecks,
+      recentSessions,
     };
   } catch {
     return createDefaultProgress();

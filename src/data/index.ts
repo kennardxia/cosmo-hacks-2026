@@ -1,4 +1,5 @@
-import type { CustomDeck, GradeId, PlayerProgress, Question, SubjectId } from '../types';
+import type { CustomDeck, PlayerProgress, Question, SubjectId, YearTierId } from '../types';
+import { SUBJECT_MAP, YEAR_TIER_MAP } from '../config/subjects';
 import { ENGLISH_QUESTIONS } from './english';
 import { MATH_QUESTIONS } from './math';
 import { SCIENCE_QUESTIONS } from './science';
@@ -11,8 +12,8 @@ export const BUILT_IN_QUESTIONS: Question[] = [
   ...CS_QUESTIONS,
 ];
 
-export function getBuiltInPool(subject: SubjectId, grade: GradeId): Question[] {
-  return BUILT_IN_QUESTIONS.filter((q) => q.subject === subject && q.grade === grade);
+export function getBuiltInPool(subject: SubjectId, yearTier: YearTierId): Question[] {
+  return BUILT_IN_QUESTIONS.filter((q) => q.subject === subject && q.yearTier === yearTier);
 }
 
 export function getAllQuestions(customDecks: CustomDeck[]): Question[] {
@@ -22,7 +23,7 @@ export function getAllQuestions(customDecks: CustomDeck[]): Question[] {
 
 export function resolveActivePool(
   subject: SubjectId,
-  grade: GradeId,
+  yearTier: YearTierId,
   customDeckId: string | null,
   weakSpotOnly: boolean,
   progress: PlayerProgress
@@ -42,10 +43,13 @@ export function resolveActivePool(
     }
   }
 
-  const builtIn = getBuiltInPool(subject, grade);
-  const label =
-    subject === 'cs'
-      ? 'Computer Science'
-      : subject.charAt(0).toUpperCase() + subject.slice(1);
-  return { pool: builtIn, title: `${label} · Grades ${grade}`, isCustom: false };
+  const builtIn = getBuiltInPool(subject, yearTier);
+  const sMeta = SUBJECT_MAP[subject];
+  const yMeta = YEAR_TIER_MAP[yearTier];
+  const syl = sMeta.syllabuses[yearTier];
+  return {
+    pool: builtIn,
+    title: `${sMeta.name} · ${yMeta.label} (${syl.code})`,
+    isCustom: false,
+  };
 }

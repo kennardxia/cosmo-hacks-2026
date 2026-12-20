@@ -1,6 +1,6 @@
 export type SubjectId = 'english' | 'math' | 'science' | 'cs';
 
-export type GradeId = '6-8' | '9-10' | '11-12';
+export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
 export type GameModeId = 'tower-defense' | 'boss-rush';
 
@@ -9,7 +9,8 @@ export type AppView = 'hub' | 'tower-defense' | 'boss-rush' | 'decks' | 'progres
 export interface Question {
   id: string;
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
+  topic: string;
   question: string;
   options: [string, string, string, string];
   answerIndex: 0 | 1 | 2 | 3;
@@ -22,7 +23,7 @@ export interface CustomDeck {
   id: string;
   name: string;
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
   description: string;
   createdAt: number;
   questions: Question[];
@@ -40,7 +41,7 @@ export interface GameSessionResult {
   id: string;
   game: GameModeId;
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
   deckTitle: string;
   customDeckId?: string;
   weakSpotOnly?: boolean;
@@ -74,7 +75,7 @@ export interface PlayerProgress {
 
 export interface ActiveSelection {
   subject: SubjectId;
-  grade: GradeId;
+  yearTier: YearTierId;
   customDeckId: string | null;
   weakSpotOnly: boolean;
 }
