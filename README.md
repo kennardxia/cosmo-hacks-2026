@@ -1,109 +1,81 @@
-# StudyFort — Cambridge-Aligned Offline Study Game Hub
+# StudyFort 3D — Cambridge-Aligned 3D WebGL Study Game World
 
 > **Built for Cosmo Hacks 2026**
 > - **Division:** Middle & High School (Ages 13–18)
 > - **Theme:** *Tech for Student & Community Life*
-> - **Format:** 100% Offline-first Progressive Web App (runs in browser & installable on Android, iOS, and desktop)
+> - **Engine:** 100% Offline-first **Three.js (WebGL 3D)** + React + TypeScript PWA (zero external models, textures, servers, or AI APIs)
 
-## The Problem
-Passive flashcards lose students' attention quickly, while popular classroom quiz platforms depend on constant internet access, paid subscriptions, or live teacher lobbies. Students revising for **Cambridge Pathway** exams need an offline-first, genuinely fun multi-game hub that adapts to their Year level, targets weak syllabus concepts automatically, and never feels repetitive.
-
-## The Solution
-**StudyFort** is a **100% offline-first, zero-API** fantasy-themed study game hub aligned with the **Cambridge Pathway (Years 7–13)** across **4 locked core subjects** (*English, Mathematics, Science, Computer Science*). Crafted in a warm sunlit parchment & storybook-kingdom UI (zero generic dark-purple templates), StudyFort features **4 distinct interactive games**, **300 original curated Cambridge questions + an infinite procedural Math & CS generator**, a **Fisher-Yates Shuffled-Bag Randomizer**, and a **resilient Save v3 & JSON Backup system**.
+## Why StudyFort 3D?
+Most study apps feel like flat multiple-choice worksheets with stickers on top—students get bored fast. Inspired by the engaging real-time mechanics behind **Gimkit**, **Blooket**, **Subway Surfers**, **PolyTrack**, and **Areng 3D Tower Defense**, **StudyFort 3D** puts **Cambridge Pathway (Years 7–13)** revision directly inside **3 real-time 60 FPS 3D WebGL games** where movement, jumping, dashing, orbiting cameras, and unlocking 3D heroes make studying genuinely fun.
 
 ---
 
-## Cambridge Curriculum & Coursebook Alignment
-All **300 curated built-in questions** (25 per Subject × Year tier) plus live procedural **Mathematics & Computer Science** generators map directly to official Cambridge syllabuses and Cambridge University Press (CUP) coursebooks:
+## Live 3D World & 3 Interactive 3D Games
+- **Live 3D Floating Kingdom Hub:** Drag to orbit your sunlit 3D floating island, castle keep, waterfall, and currently equipped 3D Hero.
+- **3D Hero Vault (6 Unlockable Playable 3D Skins):** Spend **Study Coins** earned from answering Cambridge questions to inspect in 360° 3D and unlock *Emerald Knight, Sunstone Ranger, Glacier Archmage, Cobalt Vanguard, Solar Paladin*, and the winged *Crimson Dragonlord*—playable across the Hub, Sky Runner 3D, and Arena Survivors 3D.
+
+1. **Bastion 3D Tower Defense (`Three.js` Orbit Camera + Raycasting)**
+   - **3 Selectable 3D Biomes:** *Emerald Valley* (with glowing river & timber bridges), *Sunstone Gorge*, and *Frostpeak Citadel*—each with **12 raised 3D stone build pedestals**.
+   - **4 Animated 3D Towers (Lv 1 → Lv 3):** *Archer Keep*, *Frost Obelisk*, *Cannon Bastion* (arcing AoE bombs), and *Storm Spire* (jagged 3D chain lightning).
+   - **5 Articulated 3D Enemies:** *Goblin Scout, Skeleton Runner, Orc Brute, Iron Knight*, and winged *3D Dragon Warlord Bosses* (Waves 3, 6, 9, 10).
+   - **Interactive 3D Controls:** Right-drag or `Q/E` to orbit, scroll to zoom, click 3D pedestals to build/upgrade, press `G` for Quiz Gold, and drop **3D Orbital Meteors (`M`)** onto any spot on the map!
+
+2. **Sky Runner 3D — Quiz Gates (Zero-Pause 3D Action Runner)**
+   - Sprint down a floating 4-lane 3D sky highway surrounded by sunlit clouds and floating islands!
+   - Steer with `A/D` or `←/→` (or click lanes A–D), press `Space / W / ↑` to **jump over red 3D barriers**, scoop spinning 3D Gold Coins, and **smash directly through the glowing 3D `A / B / C / D` Answer Gate** across 10 escalating zones.
+   - Right gate shatters into 3D golden shards with a **Hyper Turbo FOV Boost**; wrong gate displays an instant Cambridge explanation toast without breaking game flow.
+
+3. **Arena Survivors 3D (360° 3D Action-RPG Colosseum)**
+   - Move freely in 360° across a sunlit 3D stone colosseum (`WASD` / Arrow keys) with invulnerable **`Space` Dash** and auto-aim energy bolts.
+   - Collect magnet-pulled **3D XP Gems** and step onto glowing **Cyan Knowledge Shrines** to open the **Cambridge Power Forge**—answer correctly to stack **3D Orbiting Fire Blades**, **Multi-Bolt Volleys**, **Storm Pulse Auras**, **Winged Boots**, and defeat the **Wave 5 Giant 3D Subject Boss** (*Quill Warden*, *Brass Automaton*, *Alchemist Titan*, or *Logic Colossus*)!
+
+---
+
+## Cambridge Curriculum & Question Engine
+- **300 Curated Built-In Questions** (25 per each of 12 Subject × Year tiers) mapped to official Cambridge syllabuses and Cambridge University Press (CUP) coursebooks:
 
 | Cambridge Year Tier | English | Mathematics | Science | Computer Science |
 | :--- | :--- | :--- | :--- | :--- |
-| **Years 7–9** *(Lower Secondary · Stages 7–9)* | **0861** — *Lower Secondary English Learner's Books 7–9* (CUP) | **0862** — *Lower Secondary Mathematics Learner's Books 7–9* (Byrd, Byrd & Pearce, CUP) | **0893** — *Lower Secondary Science Learner's Books 7–9* (Mary Jones et al., CUP) | **0860** — *Lower Secondary Computing Learner's Books 7–9* (Victoria Ellis & Sarah Lawrey, CUP) |
-| **Years 10–11** *(Cambridge IGCSE)* | **0500** — *IGCSE First Language English Coursebook* (Marian Cox, CUP) | **0580** — *IGCSE Mathematics Core & Extended Coursebook* (Karen Morrison & Nick Hamshaw, CUP) | **0654 / 0610 / 0620 / 0625** — *IGCSE Biology, Chemistry & Physics Coursebooks* (Jones, Harwood & Sang, CUP) | **0478** — *IGCSE & O Level Computer Science Coursebook* (Sarah Lawrey & Victoria Ellis, CUP) |
-| **Years 12–13** *(Cambridge AS & A Level)* | **9093** — *AS & A Level English Language Coursebook* (Mike Gould & Marilyn Rankin, CUP) | **9709** — *AS & A Level Mathematics Coursebooks* (Sue Pemberton & Julian Gilbey, CUP) | **9700 / 9701 / 9702** — *AS & A Level Biology, Chemistry & Physics Coursebooks* (Jones, Ryan & Sang, CUP) | **9618** — *AS & A Level Computer Science Coursebook* (Sylvia Langfield & Dave Duddell, CUP) |
+| **Years 7–9** *(Lower Secondary · Stages 7–9)* | **0861** — *Lower Secondary English Learner's Books 7–9* (CUP) | **0862** — *Lower Secondary Mathematics Learner's Books 7–9* (Byrd et al., CUP) | **0893** — *Lower Secondary Science Learner's Books 7–9* (Jones et al., CUP) | **0860** — *Lower Secondary Computing Learner's Books 7–9* (Ellis & Lawrey, CUP) |
+| **Years 10–11** *(Cambridge IGCSE)* | **0500** — *IGCSE First Language English Coursebook* (Cox, CUP) | **0580** — *IGCSE Mathematics Core & Extended Coursebook* (Morrison & Hamshaw, CUP) | **0610 / 0620 / 0625** — *IGCSE Biology, Chemistry & Physics* (CUP) | **0478** — *IGCSE Computer Science Coursebook* (Lawrey & Ellis, CUP) |
+| **Years 12–13** *(Cambridge AS & A Level)* | **9093** — *AS & A Level English Language Coursebook* (Gould & Rankin, CUP) | **9709** — *AS & A Level Mathematics Coursebooks* (Pemberton & Gilbey, CUP) | **9700 / 9701 / 9702** — *AS & A Level Biology, Chemistry & Physics* (CUP) | **9618** — *AS & A Level Computer Science Coursebook* (Langfield & Duddell, CUP) |
 
-*Note: All practice questions are independently written for revision. StudyFort is an independent student hackathon project and is not affiliated with Cambridge Assessment International Education.*
-
----
-
-## 4 Interactive Games (One Unified Mastery System)
-1. **Kingdom Bastion TD (60 FPS Fantasy HTML5 Canvas Tower Defense)**
-   - **3 Selectable Biome Maps:** *Emerald Meadow* (winding river & wooden bridge), *Sunstone Canyon* (desert ridge), and *Frostbridge Keep* (snowy stronghold), each with **12 circular stone build pads**.
-   - **4 Hand-Drawn Fantasy Towers (Lv 1 → Lv 3):**
-     - **Archer Tower (`1`):** rapid feathered arrows with long range
-     - **Ice Obelisk (`2`):** frost shards that chill & slow enemy packs
-     - **Cannon Keep (`3`):** heavy mortar shells with splash damage
-     - **Storm Spire (`4`):** jagged chain lightning leaping across multiple enemies
-   - **5 Animated Enemy Characters:** *Goblin Scout, Skeleton Runner, Orc Brute, Iron Knight*, and the winged *Dragon Warlord Boss* (Boss Waves 3, 6, 9, 10 with live Boss HP banner).
-   - **Tactical Controls:** Tower targeting priority (`First` / `Strong` / `Close`), **Quiz-Streak Meteor Strike (`M`)** charged every 3 consecutive right answers, `Q` Quiz Gold overlay (auto-pauses combat), `Space` pause, `1×/2×` speed, and `70%` sell refund.
-2. **Colosseum Boss Duel (90-Second Action Arena)**
-   - Animated SVG **Scholar Knight** vs 4 subject-themed guardians (*Quill Warden*, *Brass Automaton*, *Alchemist Titan*, *Logic Colossus*) with sword lunge, shake, and floating damage popups.
-   - Live **6-second Speed CRIT bar** (**1.6× Critical Damage**) and **Heal / Shield Ward Potions** earned on every 3-answer combo streak.
-3. **Dungeon Escape (Branching 5-Floor Ancient Temple)**
-   - Choose your route on every floor between **Safe Paths** and **High-Risk Treasure / Trap Chambers**.
-   - Manage **Torches** and collect **Relic Keys** to unlock the **Royal Crown Seal** on Floor 5.
-4. **Meteor Defender (60 FPS Sky Arcade Shooter)**
-   - Defend a hillside village across **10 escalating waves** by clicking falling flaming **`A / B / C / D`** meteors directly on the canvas (or pressing `A–D` / `1–4`) to aim and fire the central watchtower cannon before impact.
-
----
-
-## Randomized Question Engine & Save Progress System
-- **True Shuffled-Bag Randomizer (`RandomQuestionDeck`):** Uses Fisher-Yates shuffling so every run starts on an unpredictable question, shuffles all 4 options on every draw, and cycles through all 25 curated questions before any repeat.
-- **Procedural Math & CS Engine:** Mixes dynamically generated Cambridge Mathematics (`0862` / `0580` / `9709`: equations, percentages, gradients, 3-figure bearings, circle theorems, quadratics, calculus, SUVAT, binomial expectation) and Computer Science (`0860` / `0478` / `9618`: binary, hex, 8-bit even parity, two's complement, hash modulo slots, RPN) questions into runs for virtually endless variety.
-- **Save Progress v3 & Portable JSON Backup:**
-  - Immediate auto-save to `localStorage` (`studyfort_save_v3`, with automatic migration from legacy saves) on every single answered question and completed run.
-  - Tracks **Scholar Rank (8 Tiers)**, **XP**, **Daily Study Streak**, **4-game personal bests**, **300-question Cambridge Subject × Year Mastery Matrix**, and **Recent Runs**.
-  - **Smart Weak-Spot Spaced Retry:** Missed static questions enter the Weak-Spot Queue and clear only after **2 correct answers in a row**.
-  - **Export Save / Restore Save (`.json`):** Back up or transfer your entire study record offline between devices with one click inside the **Progress** dashboard.
-- **Offline-Ready PWA + Synthesized Web Audio SFX:** Powered by Workbox (`vite-plugin-pwa`) and zero-asset Web Audio API synthesis with a persistent mute toggle.
+- **Procedural Math & CS Engine:** Generates fresh Cambridge Mathematics (`0862`/`0580`/`9709`) and Computer Science (`0860`/`0478`/`9618`) problems on the fly.
+- **Fisher-Yates Shuffled-Bag Randomizer:** Every run starts on a random question, shuffles all 4 options on every draw, and cycles the entire bag before repeating.
+- **Save v4 & Portable JSON Backup:** Synchronous `localStorage` auto-save (`studyfort_save_v4`), 8 Scholar Ranks, Daily Streak, Weak-Spot Spaced Retry (2 consecutive right answers to clear), Study Coins & 3D Skin unlocks, plus 1-click **Export Save / Restore Save (`.json`)**.
 
 ---
 
 ## How to Run Locally
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start development server
 npm run dev
-
-# 3. Type-check & build production PWA bundle
 npm run typecheck
 npm run build
-
-# 4. Preview production build locally
-npm run preview
 ```
 
 ## Architecture
 ```text
 src/
-  config/subjects.ts           # 4 locked subjects, 3 Cambridge Year tiers, CUP coursebooks & Scholar Ranks
-  data/
-    english.ts / englishExtra.ts   # 75 Cambridge English questions (0861 / 0500 / 9093)
-    math.ts / mathExtra.ts         # 75 Cambridge Math questions (0862 / 0580 / 9709)
-    science.ts / scienceExtra.ts   # 75 Cambridge Science questions (0893 / 0610-0625 / 9700-9702)
-    cs.ts / csExtra.ts             # 75 Cambridge CS questions (0860 / 0478 / 9618)
-    procedural.ts                  # On-the-fly Cambridge Math & CS question generator
-  types/index.ts               # Strict TypeScript domain models
+  three/sceneKit.ts            # Shared Three.js renderer, sunlit lighting, 6 3D Hero rigs, monsters, props & particles
+  config/
+    skins.ts                   # 6 unlockable 3D Hero skins (Starter -> Legendary Dragonlord)
+    subjects.ts                # 4 locked Cambridge subjects, 3 Year tiers, CUP coursebooks & Scholar Ranks
+  data/                        # 300 curated Cambridge questions + procedural.ts Math/CS generator
   utils/
-    audio.ts                   # Web Audio API sound synthesizer (zero audio assets)
-    quizPicker.ts              # Fisher-Yates Shuffled-Bag Randomizer & Weak-Spot prioritiser
-    storage.ts                 # Save v3 auto-save, Weak-Spot tracker, JSON backup & legacy migration
+    audio.ts                   # Zero-asset Web Audio 3D game SFX synthesizer
+    quizPicker.ts              # Fisher-Yates Shuffled-Bag Randomizer
+    storage.ts                 # Save v4 auto-save, coins, skin unlocks, JSON backup & legacy migration
   games/
-    tower-defense/             # Kingdom Bastion TD (3 maps, 4 towers, 5 enemies, Meteor Strike)
-    boss-duel/                 # Colosseum Boss Duel (animated SVG arena, CRIT bar, potions)
-    dungeon-escape/            # Dungeon Escape (5-floor branching temple expedition)
-    meteor-defender/           # Meteor Defender (60 FPS canvas village cannon shooter)
-  components/                  # Navbar (Play & Progress), HubView, QuizModal, ProgressView, StudyRecapView
+    td-3d/                     # Bastion 3D Tower Defense (3 biomes, orbit cam, 4 towers, 3D meteor)
+    runner-3d/                 # Sky Runner 3D (4 lanes, jump barriers, coins, smashable 3D Quiz Gates)
+    arena-3d/                  # Arena Survivors 3D (360° WASD + Dash, Orbiting 3D Blades, Wave 5 3D Boss)
+  components/                  # Hub3DCanvas, HubView, VaultView (360° 3D turntable), Navbar, QuizModal, Progress, Recap
 ```
 
 ## AI Tools Disclosure
 In accordance with **Cosmo Hacks 2026 Official Rules**:
-- **Runtime AI:** **None.** StudyFort uses zero external AI APIs, servers, or API keys at runtime.
-- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official build period to help scaffold the app, design the Canvas/SVG game engines, and author/verify original practice questions aligned with Cambridge syllabus topics. Scope, locked subjects, Cambridge Year tiers, visual direction, game features, and final verification were directed and reviewed by the participant.
+- **Runtime AI:** **None.** StudyFort 3D runs 100% offline in the browser with zero external APIs or API keys.
+- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official build period to help architect the Three.js 3D game engines, React/TypeScript HUD, and original Cambridge syllabus practice questions. Direction, game concepts, quality evaluation, and final review were driven by the participant.
 
-## Credits & Open-Source Libraries
-- [React](https://react.dev/) · [Vite](https://vite.dev/) · [TypeScript](https://www.typescriptlang.org/) · [Tailwind CSS](https://tailwindcss.com/)
-- [Lucide Icons](https://lucide.dev/) · [vite-plugin-pwa](https://vite-pwa-org.netlify.app/)
-- Fonts: Google Fonts (*Fredoka*, *Plus Jakarta Sans*, *JetBrains Mono*) with offline system-font fallbacks.
+*Disclaimer: Independent student hackathon project; not affiliated with Cambridge Assessment International Education.*
