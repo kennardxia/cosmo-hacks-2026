@@ -1,5 +1,6 @@
-// Lightweight Web Audio API sound synthesizer — zero external audio files required.
-
+/**
+ * Zero-asset Web Audio API synthesizer for crisp 3D game sound effects.
+ */
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
@@ -12,34 +13,30 @@ class SoundEngine {
     return this.muted;
   }
 
-  private getContext(): AudioContext | null {
+  private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
-    try {
-      if (!this.ctx) {
-        const AudioCtx =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!AudioCtx) return null;
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume();
-      }
-      return this.ctx;
-    } catch {
-      return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
     }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
   }
 
-  private playTone(
+  private tone(
     freq: number,
     duration: number,
-    type: OscillatorType = 'sine',
-    gainVal = 0.08,
-    endFreq?: number,
-    delay = 0
+    type: OscillatorType = 'triangle',
+    gainPeak = 0.08,
+    delay = 0,
+    endFreq?: number
   ) {
-    const ctx = this.getContext();
+    const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -50,7 +47,7 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
     }
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -58,84 +55,85 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
+  click() {
+    this.tone(540, 0.055, 'triangle', 0.05, 0, 680);
+  }
+
+  coin() {
+    this.tone(988, 0.07, 'sine', 0.06, 0);
+    this.tone(1318, 0.11, 'sine', 0.06, 0.055);
+  }
+
+  jump() {
+    this.tone(240, 0.14, 'triangle', 0.075, 0, 560);
+  }
+
+  dash() {
+    this.tone(420, 0.12, 'sawtooth', 0.055, 0, 140);
+    this.tone(720, 0.08, 'sine', 0.04, 0.03, 980);
+  }
+
+  gateSmash(streak = 1) {
+    const boost = Math.min(streak, 6) * 35;
+    this.tone(440 + boost, 0.09, 'triangle', 0.08, 0);
+    this.tone(660 + boost, 0.12, 'triangle', 0.08, 0.06);
+    this.tone(880 + boost, 0.18, 'sine', 0.085, 0.11);
+  }
+
   correct(streak = 1) {
-    const boost = Math.min(streak - 1, 6) * 28;
-    this.playTone(523.25 + boost, 0.11, 'triangle', 0.09, undefined, 0);
-    this.playTone(659.25 + boost, 0.16, 'triangle', 0.09, undefined, 0.06);
+    const base = Math.min(520 + streak * 32, 780);
+    this.tone(base, 0.09, 'triangle', 0.08, 0);
+    this.tone(base * 1.25, 0.14, 'triangle', 0.085, 0.065);
   }
 
   wrong() {
-    this.playTone(195, 0.16, 'sawtooth', 0.06, 130, 0);
-    this.playTone(150, 0.22, 'square', 0.04, 105, 0.09);
-  }
-
-  shoot(kind: 'archer' | 'ice' | 'cannon' | 'lightning') {
-    if (kind === 'archer') {
-      this.playTone(840, 0.055, 'triangle', 0.028, 420);
-    } else if (kind === 'ice') {
-      this.playTone(1040, 0.09, 'sine', 0.025, 640);
-    } else if (kind === 'cannon') {
-      this.playTone(170, 0.13, 'sawtooth', 0.045, 65);
-    } else {
-      this.playTone(920, 0.08, 'sawtooth', 0.03, 360);
-    }
-  }
-
-  meteor() {
-    this.playTone(260, 0.35, 'sawtooth', 0.08, 55, 0);
-    this.playTone(140, 0.42, 'square', 0.06, 42, 0.12);
-  }
-
-  chest() {
-    this.playTone(587.33, 0.1, 'triangle', 0.08, undefined, 0);
-    this.playTone(739.99, 0.1, 'triangle', 0.08, undefined, 0.07);
-    this.playTone(880, 0.2, 'triangle', 0.09, undefined, 0.14);
+    this.tone(240, 0.14, 'sawtooth', 0.065, 0, 155);
+    this.tone(175, 0.18, 'sawtooth', 0.055, 0.09, 120);
   }
 
   build() {
-    this.playTone(300, 0.08, 'triangle', 0.07, 440, 0);
-    this.playTone(440, 0.1, 'triangle', 0.06, 560, 0.05);
+    this.tone(330, 0.07, 'square', 0.05, 0);
+    this.tone(494, 0.1, 'triangle', 0.07, 0.05);
   }
 
   upgrade() {
-    this.playTone(440, 0.09, 'triangle', 0.07, undefined, 0);
-    this.playTone(554.37, 0.09, 'triangle', 0.07, undefined, 0.05);
-    this.playTone(659.25, 0.18, 'triangle', 0.08, undefined, 0.1);
+    this.tone(440, 0.08, 'triangle', 0.07, 0);
+    this.tone(554, 0.08, 'triangle', 0.07, 0.06);
+    this.tone(659, 0.14, 'triangle', 0.08, 0.12);
   }
 
-  waveStart() {
-    this.playTone(220, 0.18, 'sawtooth', 0.045, 293.66, 0);
-    this.playTone(293.66, 0.26, 'triangle', 0.05, 329.63, 0.12);
+  levelUp() {
+    this.tone(523, 0.09, 'triangle', 0.08, 0);
+    this.tone(659, 0.09, 'triangle', 0.08, 0.07);
+    this.tone(784, 0.11, 'triangle', 0.085, 0.14);
+    this.tone(1046, 0.22, 'sine', 0.09, 0.22);
   }
 
-  enemyLeak() {
-    this.playTone(150, 0.2, 'sawtooth', 0.06, 85);
+  shoot(kind: 'archer' | 'ice' | 'cannon' | 'lightning' | 'bolt') {
+    if (kind === 'archer') this.tone(780, 0.055, 'triangle', 0.032, 0, 420);
+    else if (kind === 'ice') this.tone(640, 0.09, 'sine', 0.038, 0, 320);
+    else if (kind === 'cannon') this.tone(175, 0.15, 'sawtooth', 0.065, 0, 68);
+    else if (kind === 'bolt') this.tone(620, 0.06, 'triangle', 0.03, 0, 360);
+    else this.tone(920, 0.085, 'sawtooth', 0.045, 0, 310);
   }
 
-  hitBoss(isCrit: boolean) {
-    if (isCrit) {
-      this.playTone(660, 0.09, 'sawtooth', 0.07, 990, 0);
-      this.playTone(880, 0.16, 'triangle', 0.08, 1200, 0.05);
-    } else {
-      this.playTone(280, 0.09, 'square', 0.05, 160);
-    }
+  meteor() {
+    this.tone(240, 0.34, 'sawtooth', 0.1, 0, 52);
+    this.tone(120, 0.4, 'square', 0.075, 0.07, 36);
+  }
+
+  hitEnemy(crit = false) {
+    this.tone(crit ? 680 : 460, 0.07, 'triangle', 0.055, 0, crit ? 920 : 280);
   }
 
   victory() {
-    this.playTone(523.25, 0.14, 'triangle', 0.08, undefined, 0);
-    this.playTone(659.25, 0.14, 'triangle', 0.08, undefined, 0.1);
-    this.playTone(783.99, 0.14, 'triangle', 0.08, undefined, 0.2);
-    this.playTone(1046.5, 0.34, 'triangle', 0.09, undefined, 0.32);
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, idx) => this.tone(n, 0.2, 'triangle', 0.09, idx * 0.095));
   }
 
   defeat() {
-    this.playTone(311.13, 0.2, 'triangle', 0.07, 290, 0);
-    this.playTone(277.18, 0.2, 'triangle', 0.07, 250, 0.16);
-    this.playTone(220, 0.38, 'sawtooth', 0.05, 175, 0.32);
-  }
-
-  click() {
-    this.playTone(620, 0.04, 'sine', 0.025, 500);
+    const notes = [392, 349, 311, 261];
+    notes.forEach((n, idx) => this.tone(n, 0.22, 'sawtooth', 0.06, idx * 0.11));
   }
 }
 

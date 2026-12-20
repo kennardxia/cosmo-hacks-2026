@@ -2,27 +2,28 @@ export type SubjectId = 'english' | 'math' | 'science' | 'cs';
 
 export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
-export type GameModeId = 'tower-defense' | 'boss-duel' | 'dungeon-escape' | 'meteor-defender';
+export type GameModeId = 'td-3d' | 'runner-3d' | 'arena-3d';
 
-export type AppView =
-  | 'hub'
-  | 'tower-defense'
-  | 'boss-duel'
-  | 'dungeon-escape'
-  | 'meteor-defender'
-  | 'progress'
-  | 'recap';
+export type HeroSkinId =
+  | 'knight'
+  | 'ranger'
+  | 'frostmage'
+  | 'cyber'
+  | 'paladin'
+  | 'dragonrider';
+
+export type AppView = 'hub' | 'td-3d' | 'runner-3d' | 'arena-3d' | 'vault' | 'progress' | 'recap';
 
 export interface Question {
   id: string;
   subject: SubjectId;
   yearTier: YearTierId;
   topic: string;
+  difficulty: 1 | 2 | 3;
   question: string;
   options: [string, string, string, string];
   answerIndex: 0 | 1 | 2 | 3;
   explanation: string;
-  difficulty: 1 | 2 | 3;
   isProcedural?: boolean;
 }
 
@@ -40,19 +41,22 @@ export interface GameSessionResult {
   subject: SubjectId;
   yearTier: YearTierId;
   deckTitle: string;
-  weakSpotOnly?: boolean;
+  weakSpotOnly: boolean;
   victory: boolean;
   score: number;
   xpEarned: number;
-  goldEarned?: number;
+  coinsEarned: number;
+  // Game-specific stats
   wavesCleared?: number;
   totalWaves?: number;
   mapName?: string;
-  bossName?: string;
-  roomsCleared?: number;
-  totalRooms?: number;
-  meteorsStopped?: number;
-  timeRemaining?: number;
+  gatesCleared?: number;
+  totalGates?: number;
+  distanceRun?: number;
+  monstersDefeated?: number;
+  arenaWave?: number;
+  bossDefeated?: boolean;
+  // Learning stats
   answered: number;
   correct: number;
   maxStreak: number;
@@ -62,10 +66,11 @@ export interface GameSessionResult {
 }
 
 export interface PlayerProgress {
-  version: 3;
+  version: 4;
   xp: number;
+  coins: number;
   dailyStreak: number;
-  lastActiveDate: string; // YYYY-MM-DD local date
+  lastActiveDate: string;
   totalAnswered: number;
   totalCorrect: number;
   bestStreak: number;
@@ -73,9 +78,10 @@ export interface PlayerProgress {
   gamesWon: number;
   tdBestWave: number;
   tdMapsCleared: string[];
-  duelBestScore: number;
-  dungeonBestRooms: number;
-  meteorBestScore: number;
+  runnerBestScore: number;
+  arenaBestScore: number;
+  unlockedSkins: HeroSkinId[];
+  equippedSkin: HeroSkinId;
   muted: boolean;
   questionStats: Record<string, QuestionStat>;
   recentSessions: GameSessionResult[];

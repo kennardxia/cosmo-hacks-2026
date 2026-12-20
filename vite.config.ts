@@ -11,14 +11,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'StudyFort — Cambridge Study Game Kingdom',
-        short_name: 'StudyFort',
+        name: 'StudyFort 3D — Cambridge 3D Study Game Hub',
+        short_name: 'StudyFort 3D',
         description:
-          'Offline-first Cambridge study game kingdom (Years 7–13) featuring 4 interactive games across English, Mathematics, Science, and Computer Science.',
-        theme_color: '#F5EFE2',
-        background_color: '#F5EFE2',
+          'Offline-first 3D WebGL study game hub aligned with the Cambridge Pathway (Years 7–13).',
+        theme_color: '#0C1418',
+        background_color: '#0C1418',
         display: 'standalone',
-        start_url: '/',
         icons: [
           {
             src: 'icon.svg',
@@ -29,8 +28,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       },
     }),
   ],
+  build: {
+    chunkSizeWarningLimit: 850,
+  },
 });
