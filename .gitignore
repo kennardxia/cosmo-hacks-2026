@@ -21,6 +21,7 @@ out/
 sculta/
 bonedry/
 tools/generate-assets/previews/
+tools/generate-assets/raw_meshes/
 
 # Environment & secrets
 .env

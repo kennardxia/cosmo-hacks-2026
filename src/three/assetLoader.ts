@@ -3,7 +3,13 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { HeroSkinId } from '../types';
 import { HERO_SKIN_MAP } from '../config/skins';
-import { createHeroMesh, createMonsterMesh, flatMat, type HeroRig, type MonsterVisualKind } from './sceneKit';
+import {
+  createHeroMesh,
+  createMonsterMesh,
+  flatMat,
+  type HeroRig,
+  type MonsterVisualKind,
+} from './sceneKit';
 
 export type ModelName =
   | 'build_pedestal'
@@ -14,6 +20,10 @@ export type ModelName =
   | 'castle_keep'
   | 'spawn_portal'
   | 'crystal_shrine'
+  | 'bridge_timber'
+  | 'skytile_pad'
+  | 'island_hub'
+  | 'colosseum_arena'
   | 'prop_tree_pine'
   | 'prop_cactus'
   | 'prop_rock'
@@ -44,20 +54,18 @@ export function loadGlbTemplate(name: ModelName): Promise<GLTF | null> {
   return promise;
 }
 
-/**
- * Preloads a list of .glb models in parallel (safe to call on mount).
- */
 export function preloadModels(names: ModelName[]): Promise<void> {
   return Promise.all(names.map((n) => loadGlbTemplate(n))).then(() => undefined);
 }
 
 /**
  * Clones a static Sculta .glb model, centers X/Z, rests bottom cleanly on y = 0,
- * and normalizes height if targetHeight is provided.
+ * and preserves all Sculta PBR materials (metallic, roughness, emissive).
  */
 export async function instantiateStaticModel(
   name: ModelName,
-  targetHeight?: number
+  targetHeight?: number,
+  options?: { centerXZ?: boolean; restOnYZero?: boolean }
 ): Promise<THREE.Group | null> {
   const gltf = await loadGlbTemplate(name);
   if (!gltf) return null;
@@ -79,7 +87,6 @@ export async function instantiateStaticModel(
     }
   });
 
-  // Measure bounds & normalize to ground y = 0
   const box = new THREE.Box3().setFromObject(clone);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
@@ -88,7 +95,14 @@ export async function instantiateStaticModel(
 
   const scale = targetHeight && size.y > 0.001 ? targetHeight / size.y : 1;
   clone.scale.setScalar(scale);
-  clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+
+  const centerXZ = options?.centerXZ ?? true;
+  const restOnYZero = options?.restOnYZero ?? true;
+  clone.position.set(
+    centerXZ ? -center.x * scale : 0,
+    restOnYZero ? -box.min.y * scale : 0,
+    centerXZ ? -center.z * scale : 0
+  );
 
   wrapper.add(clone);
   return wrapper;
@@ -101,135 +115,176 @@ export interface AnimatedActor {
   clips: Record<string, THREE.AnimationAction>;
   currentClip: string;
   fallbackHeroRig?: HeroRig;
-  wingAttachments?: { left: THREE.Object3D; right: THREE.Object3D };
   play: (name: string, fadeSec?: number) => void;
   update: (dt: number, elapsed?: number, moveSpeed?: number, airY?: number) => void;
   flashHit: (duration?: number) => void;
   dispose: () => void;
 }
 
-function attachHeroSkinExtras(root: THREE.Object3D, skinId: HeroSkinId): {
-  left: THREE.Object3D;
-  right: THREE.Object3D;
-} | undefined {
-  const spec = HERO_SKIN_MAP[skinId] ?? HERO_SKIN_MAP.knight;
-  const trimMat = flatMat(spec.trimHex, { metalness: 0.45, roughness: 0.32 });
-  const armorMat = flatMat(spec.armorHex, { metalness: 0.25, roughness: 0.5 });
-  const capeMat = flatMat(spec.capeHex, { roughness: 0.8 });
-
-  let headBone: THREE.Object3D | null = null;
-  let chestBone: THREE.Object3D | null = null;
-  root.traverse((obj) => {
-    const n = obj.name.toLowerCase();
-    if (!headBone && n.includes('head')) headBone = obj;
-    if (!chestBone && (n.includes('chest') || n.includes('spine'))) chestBone = obj;
-  });
-
-  const headHost: THREE.Object3D = headBone ?? root;
-  const hatGroup = new THREE.Group();
-  hatGroup.position.set(0, headBone ? 0.14 : 1.78, 0);
-
-  if (spec.headgear === 'plume') {
-    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.32), capeMat);
-    plume.position.set(0, 0.12, -0.02);
-    hatGroup.add(plume);
-  } else if (spec.headgear === 'hood') {
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.28, 5), capeMat);
-    hood.position.set(0, 0.12, -0.04);
-    hatGroup.add(hood);
-  } else if (spec.headgear === 'wizard') {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.05, 8), armorMat);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.48, 7), armorMat);
-    cone.position.set(0, 0.24, -0.03);
-    cone.rotation.x = -0.15;
-    hatGroup.add(brim, cone);
-  } else if (spec.headgear === 'visor') {
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.08, 0.26),
-      flatMat(spec.trimHex, { emissive: spec.trimHex, emissiveIntensity: 0.7 })
-    );
-    band.position.set(0, 0.02, 0.06);
-    hatGroup.add(band);
-  } else if (spec.headgear === 'crown') {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 6), trimMat);
-    crown.position.set(0, 0.12, 0);
-    hatGroup.add(crown);
-  } else if (spec.headgear === 'horns') {
-    const hGeo = new THREE.ConeGeometry(0.06, 0.32, 5);
-    const hL = new THREE.Mesh(hGeo, trimMat);
-    hL.position.set(-0.18, 0.14, 0);
-    hL.rotation.z = 0.48;
-    const hR = hL.clone();
-    hR.position.x = 0.18;
-    hR.rotation.z = -0.48;
-    hatGroup.add(hL, hR);
-  }
-  headHost.add(hatGroup);
-
-  if (spec.hasWings) {
-    const wingMat = flatMat(0xf97316, { emissive: 0x9a3412, emissiveIntensity: 0.35 });
-    const wGeoR = new THREE.BoxGeometry(0.68, 0.42, 0.05);
-    wGeoR.translate(0.34, 0.08, 0);
-    const wR = new THREE.Mesh(wGeoR, wingMat);
-    wR.position.set(0.16, chestBone ? 0.05 : 1.18, -0.18);
-    wR.rotation.y = -0.35;
-
-    const wGeoL = new THREE.BoxGeometry(0.68, 0.42, 0.05);
-    wGeoL.translate(-0.34, 0.08, 0);
-    const wL = new THREE.Mesh(wGeoL, wingMat);
-    wL.position.set(-0.16, chestBone ? 0.05 : 1.18, -0.18);
-    wL.rotation.y = 0.35;
-
-    const host: THREE.Object3D = chestBone ?? root;
-    host.add(wL, wR);
-    return { left: wL, right: wR };
-  }
-  return undefined;
-}
-
-function applyTintToRig(
+/**
+ * Selectively recolors Sculta's named armor/cape/trim material slots on our BoneDry-rigged
+ * hero & boss models while PRESERVING steel weapons, dark boots, metallic roughness, and emissive eyes!
+ */
+function tintScultaCharacterMaterials(
   root: THREE.Object3D,
-  primaryHex: number,
-  accentHex: number,
-  capeHex?: number
+  palette: {
+    armorHex?: number;
+    trimHex?: number;
+    capeHex?: number;
+    visorHex?: number;
+    weaponHex?: number;
+  }
 ): THREE.MeshStandardMaterial[] {
   const mats: THREE.MeshStandardMaterial[] = [];
+
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    const n = mesh.name.toLowerCase();
-    const isCape = n.includes('cape') || n.includes('cloth');
-    const isWeapon =
-      n.includes('sword') ||
-      n.includes('blade') ||
-      n.includes('shield') ||
-      n.includes('axe') ||
-      n.includes('weapon') ||
-      n.includes('horn');
 
-    const mat = flatMat(
-      isCape && capeHex !== undefined ? capeHex : isWeapon ? accentHex : primaryHex,
-      {
-        metalness: isWeapon ? 0.55 : isCape ? 0.05 : 0.24,
-        roughness: isWeapon ? 0.3 : isCape ? 0.85 : 0.55,
-        side: isCape ? THREE.DoubleSide : THREE.FrontSide,
+    const srcMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const clonedMats = srcMats.map((raw) => {
+      const m = raw.clone();
+      if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+
+      const matName = (m.name || '').toLowerCase();
+      const nodeName = (mesh.name || '').toLowerCase();
+      const tag = `${matName} ${nodeName}`;
+
+      if (tag.includes('cape') && palette.capeHex !== undefined) {
+        m.color.setHex(palette.capeHex);
+        m.side = THREE.DoubleSide;
+      } else if ((tag.includes('visor') || tag.includes('core_glow')) && palette.visorHex !== undefined) {
+        m.color.setHex(palette.visorHex);
+        m.emissive.setHex(palette.visorHex);
+        m.emissiveIntensity = 1.1;
+      } else if ((tag.includes('trim') || tag.includes('shield')) && palette.trimHex !== undefined) {
+        m.color.setHex(palette.trimHex);
+      } else if (tag.includes('weapon') && palette.weaponHex !== undefined) {
+        m.color.setHex(palette.weaponHex);
+      } else if (
+        (tag.includes('armor_primary') ||
+          tag.includes('armor_helm') ||
+          tag.includes('armor_arm') ||
+          tag.includes('torso') ||
+          tag.includes('head') ||
+          tag.includes('arm_')) &&
+        !tag.includes('boot') &&
+        !tag.includes('leg') &&
+        !tag.includes('weapon') &&
+        !tag.includes('shield') &&
+        !tag.includes('visor') &&
+        !tag.includes('trim') &&
+        palette.armorHex !== undefined
+      ) {
+        m.color.setHex(palette.armorHex);
       }
-    );
-    mesh.material = mat;
-    mats.push(mat);
+
+      mats.push(m);
+      return m;
+    });
+
+    mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
   });
+
   return mats;
 }
 
+function attachHeroSkinExtras(
+  root: THREE.Object3D,
+  skinId: HeroSkinId
+): { left: THREE.Object3D; right: THREE.Object3D } | undefined {
+  const spec = HERO_SKIN_MAP[skinId] ?? HERO_SKIN_MAP.knight;
+  const trimMat = flatMat(spec.trimHex, { metalness: 0.65, roughness: 0.28 });
+  const armorMat = flatMat(spec.armorHex, { metalness: 0.35, roughness: 0.42 });
+  const capeMat = flatMat(spec.capeHex, { roughness: 0.78 });
+
+  let headNode: THREE.Object3D | null = null;
+  let torsoNode: THREE.Object3D | null = null;
+  root.traverse((obj) => {
+    const n = obj.name.toLowerCase();
+    if (!headNode && n === 'head') headNode = obj;
+    if (!torsoNode && n === 'torso') torsoNode = obj;
+  });
+
+  const headHost: THREE.Object3D = headNode ?? root;
+  const hatGroup = new THREE.Group();
+  // Head mesh center in Sculta Z-up -> glTF Y-up sits around local y ~ 0.35 above head joint
+  hatGroup.position.set(0, headNode ? 0.50 : 2.02, 0);
+
+  if (spec.headgear === 'plume') {
+    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.42), capeMat);
+    plume.position.set(0, 0.10, -0.02);
+    hatGroup.add(plume);
+  } else if (spec.headgear === 'hood') {
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.36, 6), capeMat);
+    hood.position.set(0, 0.14, -0.06);
+    hood.rotation.x = -0.25;
+    hatGroup.add(hood);
+  } else if (spec.headgear === 'wizard') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.06, 10), armorMat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 8), armorMat);
+    cone.position.set(0, 0.34, -0.04);
+    cone.rotation.x = -0.18;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.30, 0.09, 10), trimMat);
+    band.position.set(0, 0.08, 0);
+    hatGroup.add(brim, cone, band);
+  } else if (spec.headgear === 'visor') {
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.10), trimMat);
+    finL.position.set(-0.26, 0.08, -0.04);
+    const finR = finL.clone();
+    finR.position.x = 0.26;
+    hatGroup.add(finL, finR);
+  } else if (spec.headgear === 'crown') {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 6), trimMat);
+    ring.position.set(0, 0.08, 0);
+    hatGroup.add(ring);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.20, 4), trimMat);
+      sp.position.set(Math.cos(a) * 0.20, 0.22, Math.sin(a) * 0.20);
+      hatGroup.add(sp);
+    }
+  } else if (spec.headgear === 'horns') {
+    const hGeo = new THREE.ConeGeometry(0.09, 0.48, 6);
+    const hL = new THREE.Mesh(hGeo, trimMat);
+    hL.position.set(-0.28, 0.14, -0.02);
+    hL.rotation.z = 0.46;
+    const hR = hL.clone();
+    hR.position.x = 0.28;
+    hR.rotation.z = -0.46;
+    hatGroup.add(hL, hR);
+  }
+  headHost.add(hatGroup);
+
+  if (spec.hasWings) {
+    const wingMat = flatMat(0xf97316, { emissive: 0x9a3412, emissiveIntensity: 0.42 });
+    const wGeoR = new THREE.BoxGeometry(0.82, 0.48, 0.06);
+    wGeoR.translate(0.41, 0.08, 0);
+    const wR = new THREE.Mesh(wGeoR, wingMat);
+    wR.position.set(0.22, torsoNode ? 1.24 : 1.24, -0.26);
+    wR.rotation.y = -0.35;
+
+    const wGeoL = new THREE.BoxGeometry(0.82, 0.48, 0.06);
+    wGeoL.translate(-0.41, 0.08, 0);
+    const wL = new THREE.Mesh(wGeoL, wingMat);
+    wL.position.set(-0.22, torsoNode ? 1.24 : 1.24, -0.26);
+    wL.rotation.y = 0.35;
+
+    (torsoNode ?? root).add(wL, wR);
+    return { left: wL, right: wR };
+  }
+  return undefined;
+}
+
 /**
- * Instantiates a rigged BoneDry .glb Hero (with 6 skin palettes, headgear, wings, and AnimationMixer)
- * or falls back seamlessly to procedural Three.js HeroRig if loading fails.
+ * Instantiates our Sculta-sculpted & BoneDry-rigged Armored Hero (.glb) with
+ * full 6-skin customization and 6 packed animations (idle, run, jump, attack, hit, fall).
  */
 export async function instantiateHeroActor(
   skinId: HeroSkinId,
-  targetHeight = 1.9
+  targetHeight = 1.95
 ): Promise<AnimatedActor> {
   const spec = HERO_SKIN_MAP[skinId] ?? HERO_SKIN_MAP.knight;
   const gltf = await loadGlbTemplate('hero_knight');
@@ -238,7 +293,17 @@ export async function instantiateHeroActor(
     const group = new THREE.Group();
     const cloned = SkeletonUtils.clone(gltf.scene);
 
-    const clonedMats = applyTintToRig(cloned, spec.armorHex, spec.trimHex, spec.capeHex);
+    const tintedMats = tintScultaCharacterMaterials(cloned, {
+      armorHex: spec.armorHex,
+      trimHex: spec.trimHex,
+      capeHex: spec.capeHex,
+      visorHex: spec.headgear === 'visor' || spec.headgear === 'wizard' ? spec.trimHex : 0xfef08a,
+      weaponHex: spec.weaponHex,
+    });
+
+    // Sculta character is built facing +Y (Z-up) -> glTF -Z; rotate 180 deg so forward is +Z!
+    cloned.rotation.y = Math.PI;
+    cloned.updateMatrixWorld(true);
 
     const box = new THREE.Box3().setFromObject(cloned);
     const size = new THREE.Vector3();
@@ -266,12 +331,11 @@ export async function instantiateHeroActor(
     let hitFlashTimer = 0;
 
     const play = (name: string, fadeSec = 0.14) => {
-      const targetKey =
-        clips[name.toLowerCase()]
-          ? name.toLowerCase()
-          : clips.idle
-            ? 'idle'
-            : Object.keys(clips)[0];
+      const targetKey = clips[name.toLowerCase()]
+        ? name.toLowerCase()
+        : clips.idle
+          ? 'idle'
+          : Object.keys(clips)[0];
       if (!targetKey || targetKey === currentClip) return;
       const next = clips[targetKey];
       const prev = currentClip ? clips[currentClip] : null;
@@ -291,7 +355,6 @@ export async function instantiateHeroActor(
       mixer,
       clips,
       currentClip,
-      wingAttachments: wings,
       play,
       update: (dt, elapsed = 0) => {
         mixer.update(dt);
@@ -303,7 +366,8 @@ export async function instantiateHeroActor(
         if (hitFlashTimer > 0) {
           hitFlashTimer = Math.max(0, hitFlashTimer - dt);
           const flash = hitFlashTimer > 0;
-          for (const m of clonedMats) {
+          for (const m of tintedMats) {
+            if ((m.name || '').toLowerCase().includes('visor')) continue;
             m.emissive.setHex(flash ? 0xef5b3b : 0x000000);
             m.emissiveIntensity = flash ? 0.65 : 0;
           }
@@ -318,7 +382,7 @@ export async function instantiateHeroActor(
     };
   }
 
-  // Procedural fallback (never stalls!)
+  // Procedural fallback
   const rig = createHeroMesh(skinId, targetHeight / 2.0);
   let fallbackState = 'idle';
   return {
@@ -333,18 +397,10 @@ export async function instantiateHeroActor(
     },
     update: (_dt, elapsed = 0, moveSpeed = 0.25, airY = 0) => {
       const spd = fallbackState === 'run' ? Math.max(1, moveSpeed) : 0.2;
-      const amp = Math.min(1.2, spd);
-      const swing = Math.sin(elapsed * 12) * 0.7 * amp;
+      const swing = Math.sin(elapsed * 12) * 0.7 * Math.min(1.2, spd);
       rig.leftLeg.rotation.x = swing;
       rig.rightLeg.rotation.x = -swing;
-      rig.leftArm.rotation.x = -swing * 0.6;
-      rig.rightArm.rotation.x = fallbackState === 'attack' ? -1.4 : swing * 0.5 - 0.2;
-      rig.body.position.y = airY > 0.05 ? 0 : Math.abs(Math.sin(elapsed * 12)) * 0.08 * amp;
-      if (fallbackState === 'fall') {
-        rig.body.rotation.x = 1.25;
-      } else {
-        rig.body.rotation.x = 0;
-      }
+      rig.body.position.y = airY > 0.05 ? 0 : Math.abs(Math.sin(elapsed * 12)) * 0.08;
     },
     flashHit: () => undefined,
     dispose: () => undefined,
@@ -352,7 +408,7 @@ export async function instantiateHeroActor(
 }
 
 /**
- * Instantiates a rigged BoneDry enemy or Boss .glb (or procedural fallback).
+ * Instantiates a Sculta-sculpted & BoneDry-rigged enemy, Winged Dragon, or Giant Subject Boss.
  */
 export async function instantiateMonsterActor(
   modelName: 'enemy_goblin' | 'enemy_orc' | 'enemy_knight' | 'enemy_dragon' | 'boss_colossus',
@@ -373,7 +429,7 @@ export async function instantiateMonsterActor(
     const cloned = SkeletonUtils.clone(gltf.scene);
 
     let mats: THREE.MeshStandardMaterial[] = [];
-    if (opts.keepOriginalMaterials) {
+    if (opts.keepOriginalMaterials || modelName !== 'boss_colossus') {
       cloned.traverse((obj) => {
         const m = obj as THREE.Mesh;
         if (!m.isMesh) return;
@@ -382,25 +438,34 @@ export async function instantiateMonsterActor(
         if (m.material && !Array.isArray(m.material)) {
           m.material = m.material.clone();
           if (m.material instanceof THREE.MeshStandardMaterial) {
+            // Optional skeleton recolor for goblin rig variant
+            if (fallbackKind === 'skeleton' && modelName === 'enemy_goblin') {
+              if ((m.material.name || '').includes('skin') || (m.material.name || '').includes('leg')) {
+                m.material.color.setHex(0xe2e8f0);
+              }
+            }
             mats.push(m.material);
           }
         }
       });
-    } else if (opts.primaryHex !== undefined) {
-      mats = applyTintToRig(
-        cloned,
-        opts.primaryHex,
-        opts.accentHex ?? 0xf5b731,
-        opts.capeHex ?? opts.primaryHex
-      );
+    } else {
+      mats = tintScultaCharacterMaterials(cloned, {
+        armorHex: opts.primaryHex,
+        trimHex: opts.accentHex,
+        capeHex: opts.capeHex ?? opts.primaryHex,
+      });
     }
+
+    // Rotate 180 deg around Y so Sculta +Y front faces +Z in Three.js
+    cloned.rotation.y = Math.PI;
+    cloned.updateMatrixWorld(true);
 
     const box = new THREE.Box3().setFromObject(cloned);
     const size = new THREE.Vector3();
     box.getSize(size);
     const s = size.y > 0.01 ? opts.targetHeight / size.y : 1;
     cloned.scale.setScalar(s);
-    cloned.position.y = modelName === 'enemy_dragon' ? 0.65 : -box.min.y * s;
+    cloned.position.y = modelName === 'enemy_dragon' ? 0.6 : -box.min.y * s;
 
     group.add(cloned);
 
@@ -420,10 +485,7 @@ export async function instantiateMonsterActor(
     let hitFlashTimer = 0;
 
     const play = (name: string, fadeSec = 0.14) => {
-      const key =
-        clips[name.toLowerCase()]
-          ? name.toLowerCase()
-          : Object.keys(clips)[0];
+      const key = clips[name.toLowerCase()] ? name.toLowerCase() : Object.keys(clips)[0];
       if (!key || key === currentClip) return;
       const next = clips[key];
       const prev = currentClip ? clips[currentClip] : null;
@@ -448,8 +510,10 @@ export async function instantiateMonsterActor(
           hitFlashTimer = Math.max(0, hitFlashTimer - dt);
           const flash = hitFlashTimer > 0;
           for (const m of mats) {
+            const mn = (m.name || '').toLowerCase();
+            if (mn.includes('glow') || mn.includes('visor')) continue;
             m.emissive.setHex(flash ? 0xffedd5 : 0x000000);
-            m.emissiveIntensity = flash ? 0.75 : 0;
+            m.emissiveIntensity = flash ? 0.72 : 0;
           }
         }
       },
@@ -462,7 +526,6 @@ export async function instantiateMonsterActor(
     };
   }
 
-  // Procedural fallback
   const mesh = createMonsterMesh(fallbackKind, opts.primaryHex, opts.accentHex);
   return {
     group: mesh,
@@ -471,15 +534,7 @@ export async function instantiateMonsterActor(
     clips: {},
     currentClip: 'idle',
     play: () => undefined,
-    update: (_dt, elapsed = 0) => {
-      const wl = mesh.getObjectByName('wingL');
-      const wr = mesh.getObjectByName('wingR');
-      if (wl && wr) {
-        const flap = Math.sin(elapsed * 8) * 0.45;
-        wl.rotation.z = 0.25 + flap;
-        wr.rotation.z = -0.25 - flap;
-      }
-    },
+    update: () => undefined,
     flashHit: () => undefined,
     dispose: () => undefined,
   };
