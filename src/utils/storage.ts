@@ -46,8 +46,10 @@ export function createDefaultProgress(): PlayerProgress {
     gamesWon: 0,
     tdBestWave: 0,
     tdMapsCleared: [],
-    runnerBestScore: 0,
-    arenaBestScore: 0,
+    skyTilesBestScore: 0,
+    skyTilesWins: 0,
+    bossRaidBestScore: 0,
+    bossRaidDefeated: [],
     unlockedSkins: ['knight'],
     equippedSkin: 'knight',
     muted: false,
@@ -59,14 +61,22 @@ export function createDefaultProgress(): PlayerProgress {
 
 function normalizeGameId(raw: string): GameModeId {
   if (raw === 'td-3d' || raw === 'tower-defense') return 'td-3d';
-  if (raw === 'runner-3d' || raw === 'meteor-defender') return 'runner-3d';
-  if (raw === 'arena-3d' || raw === 'boss-duel' || raw === 'boss-rush' || raw === 'dungeon-escape') {
-    return 'arena-3d';
+  if (raw === 'skytiles-3d' || raw === 'runner-3d' || raw === 'meteor-defender') {
+    return 'skytiles-3d';
+  }
+  if (
+    raw === 'bossraid-3d' ||
+    raw === 'arena-3d' ||
+    raw === 'boss-duel' ||
+    raw === 'boss-rush' ||
+    raw === 'dungeon-escape'
+  ) {
+    return 'bossraid-3d';
   }
   return 'td-3d';
 }
 
-function sanitizeProgress(rawObj: unknown): PlayerProgress {
+export function sanitizeProgress(rawObj: unknown): PlayerProgress {
   const base = createDefaultProgress();
   if (!rawObj || typeof rawObj !== 'object') return base;
   const p = rawObj as Record<string, unknown>;
@@ -109,13 +119,13 @@ function sanitizeProgress(rawObj: unknown): PlayerProgress {
         wavesCleared: rec.wavesCleared !== undefined ? Number(rec.wavesCleared) : undefined,
         totalWaves: rec.totalWaves !== undefined ? Number(rec.totalWaves) : undefined,
         mapName: rec.mapName ? String(rec.mapName) : undefined,
-        gatesCleared: rec.gatesCleared !== undefined ? Number(rec.gatesCleared) : undefined,
-        totalGates: rec.totalGates !== undefined ? Number(rec.totalGates) : undefined,
-        distanceRun: rec.distanceRun !== undefined ? Number(rec.distanceRun) : undefined,
-        monstersDefeated:
-          rec.monstersDefeated !== undefined ? Number(rec.monstersDefeated) : undefined,
-        arenaWave: rec.arenaWave !== undefined ? Number(rec.arenaWave) : undefined,
-        bossDefeated: rec.bossDefeated !== undefined ? Boolean(rec.bossDefeated) : undefined,
+        roundsSurvived: rec.roundsSurvived !== undefined ? Number(rec.roundsSurvived) : undefined,
+        totalRounds: rec.totalRounds !== undefined ? Number(rec.totalRounds) : undefined,
+        placement: rec.placement !== undefined ? Number(rec.placement) : undefined,
+        bossName: rec.bossName ? String(rec.bossName) : undefined,
+        bossPhaseReached:
+          rec.bossPhaseReached !== undefined ? Number(rec.bossPhaseReached) : undefined,
+        critsLanded: rec.critsLanded !== undefined ? Number(rec.critsLanded) : undefined,
         answered: Math.max(0, Number(rec.answered) || 0),
         correct: Math.max(0, Number(rec.correct) || 0),
         maxStreak: Math.max(0, Number(rec.maxStreak) || 0),
@@ -139,7 +149,10 @@ function sanitizeProgress(rawObj: unknown): PlayerProgress {
   return {
     version: 4,
     xp: Math.max(0, Number(p.xp) || Number(p.totalCorrect || 0) * 15),
-    coins: Math.max(0, p.coins !== undefined ? Number(p.coins) || 0 : 60 + Number(p.totalCorrect || 0) * 8),
+    coins: Math.max(
+      0,
+      p.coins !== undefined ? Number(p.coins) || 0 : 60 + Number(p.totalCorrect || 0) * 8
+    ),
     dailyStreak: Math.max(0, Number(p.dailyStreak) || 0),
     lastActiveDate: typeof p.lastActiveDate === 'string' ? p.lastActiveDate : '',
     totalAnswered: Math.max(0, Number(p.totalAnswered) || 0),
@@ -149,8 +162,16 @@ function sanitizeProgress(rawObj: unknown): PlayerProgress {
     gamesWon: Math.max(0, Number(p.gamesWon) || recentSessions.filter((s) => s.victory).length),
     tdBestWave: Math.max(0, Number(p.tdBestWave) || 0),
     tdMapsCleared: Array.isArray(p.tdMapsCleared) ? p.tdMapsCleared.map(String) : [],
-    runnerBestScore: Math.max(0, Number(p.runnerBestScore ?? p.meteorBestScore) || 0),
-    arenaBestScore: Math.max(0, Number(p.arenaBestScore ?? p.duelBestScore ?? p.brBestScore) || 0),
+    skyTilesBestScore: Math.max(
+      0,
+      Number(p.skyTilesBestScore ?? p.runnerBestScore ?? p.meteorBestScore) || 0
+    ),
+    skyTilesWins: Math.max(0, Number(p.skyTilesWins) || 0),
+    bossRaidBestScore: Math.max(
+      0,
+      Number(p.bossRaidBestScore ?? p.arenaBestScore ?? p.duelBestScore ?? p.brBestScore) || 0
+    ),
+    bossRaidDefeated: Array.isArray(p.bossRaidDefeated) ? p.bossRaidDefeated.map(String) : [],
     unlockedSkins,
     equippedSkin,
     muted: Boolean(p.muted),
@@ -182,12 +203,50 @@ export function loadProgress(): PlayerProgress {
 
 export function saveProgress(progress: PlayerProgress): boolean {
   if (typeof window === 'undefined') return false;
+  const payload: PlayerProgress = { ...progress, version: 4, lastUpdated: Date.now() };
+  const serialized = JSON.stringify(payload);
+  let ok = false;
   try {
-    const payload: PlayerProgress = { ...progress, version: 4, lastUpdated: Date.now() };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    return true;
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    ok = true;
   } catch {
-    return false;
+    ok = false;
+  }
+  // Mirror atomically to native Electron userData/studyfort-save.json when running as desktop app
+  if (window.studyfortDesktop) {
+    void window.studyfortDesktop.writeSave(serialized);
+    ok = true;
+  }
+  return ok;
+}
+
+/**
+ * Hydrates progress from native Electron `userData/studyfort-save.json` on app launch.
+ * Seamlessly migrates any localStorage `studyfort_save_v4` data if the desktop file does not yet exist.
+ */
+export async function hydrateDesktopProgress(
+  fallback: PlayerProgress
+): Promise<{ progress: PlayerProgress; savePath?: string }> {
+  if (typeof window === 'undefined' || !window.studyfortDesktop) {
+    return { progress: fallback };
+  }
+  try {
+    const res = await window.studyfortDesktop.loadSave();
+    if (res.ok && res.data) {
+      const parsed = sanitizeProgress(JSON.parse(res.data));
+      // Pick the richer/newer state if localStorage already has newer activity
+      const chosen =
+        fallback.totalAnswered > parsed.totalAnswered && fallback.lastUpdated > parsed.lastUpdated
+          ? fallback
+          : parsed;
+      saveProgress(chosen);
+      return { progress: chosen, savePath: res.path };
+    }
+    // First desktop launch: migrate localStorage state directly into userData/studyfort-save.json
+    saveProgress(fallback);
+    return { progress: fallback, savePath: res.path };
+  } catch {
+    return { progress: fallback };
   }
 }
 
@@ -215,7 +274,7 @@ export function parseProgressBackup(
         ? parsed.progress
         : parsed;
     if (!candidate || typeof candidate !== 'object') {
-      return { progress: null, error: 'File is not a valid StudyFort save backup.' };
+      return { progress: null, error: 'File is not a valid StudyFort 3D save backup.' };
     }
     const c = candidate as Record<string, unknown>;
     if (c.totalAnswered === undefined && c.questionStats === undefined) {
@@ -227,14 +286,25 @@ export function parseProgressBackup(
   }
 }
 
-export function downloadProgressBackup(progress: PlayerProgress): void {
-  const blob = new Blob([serializeProgressBackup(progress)], { type: 'application/json' });
+export async function exportProgressBackup(
+  progress: PlayerProgress
+): Promise<{ ok: boolean; canceled?: boolean; message: string }> {
+  const filename = `studyfort-3d-save-${getLocalDateKey()}.json`;
+  const json = serializeProgressBackup(progress);
+  if (typeof window !== 'undefined' && window.studyfortDesktop) {
+    const res = await window.studyfortDesktop.exportSaveDialog(filename, json);
+    if (res.canceled) return { ok: false, canceled: true, message: 'Export cancelled.' };
+    if (!res.ok) return { ok: false, message: res.error ?? 'Failed to export save file.' };
+    return { ok: true, message: `Saved backup to ${res.filePath}` };
+  }
+  const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `studyfort-3d-save-${getLocalDateKey()}.json`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  return { ok: true, message: `Downloaded ${filename}!` };
 }
 
 function bumpDailyStreak(progress: PlayerProgress): { dailyStreak: number; lastActiveDate: string } {
@@ -336,6 +406,10 @@ export function recordSession(
     session.game === 'td-3d' && session.victory && session.mapName
       ? Array.from(new Set([...progress.tdMapsCleared, session.mapName]))
       : progress.tdMapsCleared;
+  const bossRaidDefeated =
+    session.game === 'bossraid-3d' && session.victory && session.bossName
+      ? Array.from(new Set([...progress.bossRaidDefeated, session.bossName]))
+      : progress.bossRaidDefeated;
 
   return {
     ...progress,
@@ -350,14 +424,19 @@ export function recordSession(
         ? Math.max(progress.tdBestWave, session.wavesCleared ?? 0)
         : progress.tdBestWave,
     tdMapsCleared,
-    runnerBestScore:
-      session.game === 'runner-3d'
-        ? Math.max(progress.runnerBestScore, session.score)
-        : progress.runnerBestScore,
-    arenaBestScore:
-      session.game === 'arena-3d'
-        ? Math.max(progress.arenaBestScore, session.score)
-        : progress.arenaBestScore,
+    skyTilesBestScore:
+      session.game === 'skytiles-3d'
+        ? Math.max(progress.skyTilesBestScore, session.score)
+        : progress.skyTilesBestScore,
+    skyTilesWins:
+      session.game === 'skytiles-3d' && session.victory
+        ? progress.skyTilesWins + 1
+        : progress.skyTilesWins,
+    bossRaidBestScore:
+      session.game === 'bossraid-3d'
+        ? Math.max(progress.bossRaidBestScore, session.score)
+        : progress.bossRaidBestScore,
+    bossRaidDefeated,
     recentSessions: [session, ...progress.recentSessions].slice(0, MAX_RECENT_SESSIONS),
     lastUpdated: Date.now(),
   };

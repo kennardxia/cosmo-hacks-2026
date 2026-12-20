@@ -1,0 +1,24 @@
+appId: com.studyfort.desktop
+productName: StudyFort 3D
+copyright: Copyright (c) 2026 StudyFort 3D (Cosmo Hacks 2026)
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+  artifactName: StudyFort-3D-${version}-${arch}-${ext}.${ext}
+portable:
+  artifactName: StudyFort-3D-${version}-Portable-x64.exe
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: StudyFort-3D-${version}-Setup-x64.exe

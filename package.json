@@ -1,16 +1,24 @@
 {
   "name": "studyfort",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Offline-first student study game hub for Cosmo Hacks 2026 (Middle & High School Division)",
+  "main": "dist-electron/main.cjs",
+  "description": "100% Offline 3D Desktop Study Game World for Cosmo Hacks 2026 (Middle & High School Division)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "assets:generate": "node tools/generate-assets/generate-all.mjs",
+    "electron:compile": "node electron/build-electron.mjs",
+    "desktop:dev": "node electron/dev-desktop.mjs",
+    "desktop:build": "node electron/build-desktop.mjs"
   },
   "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@types/three": "^0.187.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
@@ -22,9 +30,14 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "wait-on": "^9.5.1"
   }
 }

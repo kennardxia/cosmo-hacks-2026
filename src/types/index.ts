@@ -2,7 +2,7 @@ export type SubjectId = 'english' | 'math' | 'science' | 'cs';
 
 export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
-export type GameModeId = 'td-3d' | 'runner-3d' | 'arena-3d';
+export type GameModeId = 'td-3d' | 'skytiles-3d' | 'bossraid-3d';
 
 export type HeroSkinId =
   | 'knight'
@@ -12,7 +12,14 @@ export type HeroSkinId =
   | 'paladin'
   | 'dragonrider';
 
-export type AppView = 'hub' | 'td-3d' | 'runner-3d' | 'arena-3d' | 'vault' | 'progress' | 'recap';
+export type AppView =
+  | 'hub'
+  | 'td-3d'
+  | 'skytiles-3d'
+  | 'bossraid-3d'
+  | 'vault'
+  | 'progress'
+  | 'recap';
 
 export interface Question {
   id: string;
@@ -50,12 +57,12 @@ export interface GameSessionResult {
   wavesCleared?: number;
   totalWaves?: number;
   mapName?: string;
-  gatesCleared?: number;
-  totalGates?: number;
-  distanceRun?: number;
-  monstersDefeated?: number;
-  arenaWave?: number;
-  bossDefeated?: boolean;
+  roundsSurvived?: number;
+  totalRounds?: number;
+  placement?: number;
+  bossName?: string;
+  bossPhaseReached?: number;
+  critsLanded?: number;
   // Learning stats
   answered: number;
   correct: number;
@@ -78,8 +85,10 @@ export interface PlayerProgress {
   gamesWon: number;
   tdBestWave: number;
   tdMapsCleared: string[];
-  runnerBestScore: number;
-  arenaBestScore: number;
+  skyTilesBestScore: number;
+  skyTilesWins: number;
+  bossRaidBestScore: number;
+  bossRaidDefeated: string[];
   unlockedSkins: HeroSkinId[];
   equippedSkin: HeroSkinId;
   muted: boolean;
