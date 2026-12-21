@@ -1,5 +1,6 @@
 import type { GradeId, PlayerProgress, Question, SubjectId, YearTierId } from '../types';
 import { GRADE_MAP, SUBJECT_MAP, YEAR_TIER_MAP, gradeToTier } from '../config/subjects';
+import { getWeakSpotQuestions } from '../utils/storage';
 import { ENGLISH_QUESTIONS } from './english';
 import { ENGLISH_EXTRA_QUESTIONS } from './englishExtra';
 import { MATH_QUESTIONS } from './math';
@@ -9,6 +10,7 @@ import { SCIENCE_EXTRA_QUESTIONS } from './scienceExtra';
 import { CS_QUESTIONS } from './cs';
 import { CS_EXTRA_QUESTIONS } from './csExtra';
 import { GRADE_EXTRA_QUESTIONS } from './gradeExtras';
+import { GRADE_EXTRA_QUESTIONS_2 } from './gradeExtras2';
 
 export const BUILT_IN_QUESTIONS: Question[] = [
   ...ENGLISH_QUESTIONS,
@@ -20,6 +22,7 @@ export const BUILT_IN_QUESTIONS: Question[] = [
   ...CS_QUESTIONS,
   ...CS_EXTRA_QUESTIONS,
   ...GRADE_EXTRA_QUESTIONS,
+  ...GRADE_EXTRA_QUESTIONS_2,
 ];
 
 export function getBuiltInPool(subject: SubjectId, yearTier: YearTierId): Question[] {
@@ -62,7 +65,7 @@ export function resolveActivePool(
   progress: PlayerProgress
 ): { pool: Question[]; title: string } {
   if (weakSpotOnly) {
-    const weak = BUILT_IN_QUESTIONS.filter((q) => progress.questionStats[q.id]?.isWeakSpot);
+    const weak = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress);
     if (weak.length > 0) {
       return { pool: weak, title: 'Weak-Spot Review' };
     }

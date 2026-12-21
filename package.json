@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "verify:questions": "node -e \"require('esbuild').buildSync({entryPoints:['tools/verify-questions.ts'],outfile:'dist-electron/verify-questions.cjs',bundle:true,platform:'node',format:'cjs'})\" && node dist-electron/verify-questions.cjs",
     "assets:generate": "node tools/generate-assets/generate-all.mjs",
     "electron:compile": "node electron/build-electron.mjs",
     "desktop:dev": "node electron/dev-desktop.mjs",
