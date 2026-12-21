@@ -281,7 +281,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
           />
 
           {/* Top-Left Switcher: Hero Skins vs 3D Model Gallery */}
-          <div className="absolute top-4 left-4 flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 p-1 shadow-sm backdrop-blur-sm">
+          <div className="hud-light absolute top-4 left-4 flex items-center gap-1 rounded-full p-1">
             <button
               type="button"
               onClick={() => setTab('heroes')}
@@ -306,7 +306,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
 
           {/* Bottom-Center Controls: Drag Hint + 4 Tactile Animation Pills */}
           <div className="pointer-events-none absolute inset-x-0 bottom-5 flex flex-col items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/92 px-3.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm">
+            <span className="hud-light inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold">
               <MoveHorizontal className="h-3.5 w-3.5 text-slate-400" />
               Drag to rotate 360°
             </span>

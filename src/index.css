@@ -1,17 +1,47 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-display: "Fredoka", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  --sf-bg: #f5f7fa;
+  --sf-surface: #ffffff;
+  --sf-surface-2: #f1f5f9;
+  --sf-border: #e2e8f0;
+  --sf-border-strong: #cbd5e1;
+  --sf-text: #0f172a;
+  --sf-muted: #64748b;
+  --sf-hud-bg: rgba(255, 255, 255, 0.94);
+  --sf-hud-border: rgba(203, 213, 225, 0.92);
+  --sf-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Sleek Obsidian Studio Dark Mode (zero teal/purple neon slop) */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --sf-bg: #0e1117;
+  --sf-surface: #161b22;
+  --sf-surface-2: #1f2630;
+  --sf-border: #2d3542;
+  --sf-border-strong: #3b4556;
+  --sf-text: #f0f6fc;
+  --sf-muted: #9198a1;
+  --sf-hud-bg: rgba(22, 27, 34, 0.92);
+  --sf-hud-border: rgba(59, 69, 86, 0.9);
+  --sf-shadow: 0 4px 14px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     color-scheme: light;
-    background-color: #f5f7fa;
-    color: #0f172a;
+    background-color: var(--sf-bg);
+    color: var(--sf-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -21,8 +51,8 @@
     margin: 0;
     min-height: 100vh;
     overflow: hidden;
-    background-color: #f5f7fa;
-    color: #0f172a;
+    background-color: var(--sf-bg);
+    color: var(--sf-text);
     user-select: none;
   }
 }
@@ -39,19 +69,62 @@
   -webkit-app-region: no-drag;
 }
 
-/* Tactile Warm Light Studio Cards (Duolingo / Brilliant / Nintendo Switch aesthetic) */
+/* Studio Cards & Floating 3D HUDs (Seamless Light & Obsidian Dark!) */
 .studio-card {
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: var(--sf-surface);
+  border: 1.5px solid var(--sf-border);
+  box-shadow: var(--sf-shadow);
 }
 
 .hud-light {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--sf-hud-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(203, 213, 225, 0.92);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 2px 4px rgba(15, 23, 42, 0.08);
+  border: 1.5px solid var(--sf-hud-border);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16), 0 2px 4px rgba(15, 23, 42, 0.08);
+  color: var(--sf-text);
+}
+
+/* Ensure in-game HUDs, modals, and Vault panels adapt cleanly when Obsidian Dark is enabled */
+html[data-theme="dark"] .hud-light .text-slate-900,
+html[data-theme="dark"] .hud-light .text-slate-800,
+html[data-theme="dark"] .studio-card .text-slate-900,
+html[data-theme="dark"] .studio-card .text-slate-800 {
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .hud-light .text-slate-700,
+html[data-theme="dark"] .studio-card .text-slate-700 {
+  color: #d0d7de;
+}
+
+html[data-theme="dark"] .hud-light .text-slate-600,
+html[data-theme="dark"] .hud-light .text-slate-500,
+html[data-theme="dark"] .studio-card .text-slate-600,
+html[data-theme="dark"] .studio-card .text-slate-500 {
+  color: #9198a1;
+}
+
+html[data-theme="dark"] .hud-light .bg-white,
+html[data-theme="dark"] .studio-card .bg-white {
+  background-color: #161b22;
+}
+
+html[data-theme="dark"] .hud-light .bg-slate-50,
+html[data-theme="dark"] .hud-light .bg-slate-100,
+html[data-theme="dark"] .studio-card .bg-slate-50,
+html[data-theme="dark"] .studio-card .bg-slate-100 {
+  background-color: #1f2630;
+}
+
+html[data-theme="dark"] .hud-light .border-slate-200,
+html[data-theme="dark"] .studio-card .border-slate-200,
+html[data-theme="dark"] .studio-card .border-slate-100 {
+  border-color: #2d3542;
+}
+
+html[data-theme="dark"] .bg-\[\#F5F7FA\] {
+  background-color: #0e1117;
 }
 
 /* Chunky Tactile 3D-Beveled Buttons */
@@ -60,7 +133,7 @@
 }
 
 .btn-tactile:hover:not(:disabled) {
-  filter: brightness(1.03);
+  filter: brightness(1.04);
 }
 
 .btn-tactile:active:not(:disabled) {
@@ -72,7 +145,7 @@
   color: #ffffff;
   border: 1.5px solid #1d4ed8;
   border-bottom-width: 4px;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
 .btn-primary-gold {
@@ -81,6 +154,14 @@
   border: 1.5px solid #d99116;
   border-bottom-width: 4px;
   box-shadow: 0 4px 12px rgba(217, 145, 22, 0.24);
+}
+
+.btn-primary-orange {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  border: 1.5px solid #c2410c;
+  border-bottom-width: 4px;
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.28);
 }
 
 .btn-primary-emerald {

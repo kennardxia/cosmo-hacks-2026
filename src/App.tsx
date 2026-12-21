@@ -8,7 +8,9 @@ import type {
   GradeId,
   HeroSkinId,
   PlayerProgress,
+  Question,
   SubjectId,
+  ThemeMode,
 } from './types';
 import { gradeToTier } from './config/subjects';
 import { BUILT_IN_QUESTIONS, resolveActivePool } from './data';
@@ -38,6 +40,9 @@ export default function App() {
     const loaded = loadProgress();
     sfx.setMuted(loaded.muted);
     sfx.setVolume(loaded.volume);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = loaded.theme;
+    }
     return loaded;
   });
   const [desktopSavePath, setDesktopSavePath] = useState<string | undefined>(undefined);
@@ -64,6 +69,7 @@ export default function App() {
       setProgress(hydrated);
       sfx.setMuted(hydrated.muted);
       sfx.setVolume(hydrated.volume);
+      document.documentElement.dataset.theme = hydrated.theme;
       if (savePath) setDesktopSavePath(savePath);
     });
     return () => {
@@ -75,16 +81,24 @@ export default function App() {
     saveProgress(progress);
     sfx.setMuted(progress.muted);
     sfx.setVolume(progress.volume);
+    document.documentElement.dataset.theme = progress.theme;
   }, [progress]);
 
   const handleAnswerRecorded = useCallback(
-    (questionId: string, isCorrect: boolean, sessionStreak: number, isProcedural = false) => {
+    (
+      questionId: string,
+      isCorrect: boolean,
+      sessionStreak: number,
+      isProcedural = false,
+      questionObj?: Question
+    ) => {
       const res = recordAnswer(
         progressRef.current,
         questionId,
         isCorrect,
         sessionStreak,
-        isProcedural
+        isProcedural,
+        questionObj
       );
       progressRef.current = res.next;
       saveProgress(res.next);
@@ -101,6 +115,13 @@ export default function App() {
     setProgress(next);
     setLastSession(result);
     setView('recap');
+  }, []);
+
+  const handleLogDrillSession = useCallback((result: GameSessionResult) => {
+    const next = recordSession(progressRef.current, result);
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
   }, []);
 
   const handleLaunchGame = (
@@ -151,11 +172,17 @@ export default function App() {
     }));
   };
 
+  const handleChangeTheme = (theme: ThemeMode) => {
+    sfx.click();
+    setProgress((prev) => ({ ...prev, theme }));
+  };
+
   const handleResetProgress = () => {
     const fresh: PlayerProgress = {
       ...createDefaultProgress(),
       muted: progressRef.current.muted,
       volume: progressRef.current.volume,
+      theme: progressRef.current.theme,
     };
     progressRef.current = fresh;
     saveProgress(fresh);
@@ -171,13 +198,14 @@ export default function App() {
   const weakSpotCount = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress).length;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F5F7FA] text-[#0F172A]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--sf-bg)] text-[var(--sf-text)]">
       <Navbar
         view={view}
         coins={progress.coins}
         dailyStreak={progress.dailyStreak}
         muted={progress.muted}
         volume={progress.volume}
+        theme={progress.theme}
         weakSpotCount={weakSpotCount}
         onNavigate={(next) => {
           sfx.click();
@@ -185,6 +213,7 @@ export default function App() {
         }}
         onToggleMute={handleToggleMute}
         onChangeVolume={handleChangeVolume}
+        onChangeTheme={handleChangeTheme}
         onOpenDisclosure={() => {
           sfx.click();
           setShowDisclosure(true);
@@ -206,7 +235,10 @@ export default function App() {
               sfx.click();
               setView('vault');
             }}
-            onDrillWeakSpots={() => handleLaunchGame('bossraid-3d', true)}
+            onDrillWeakSpots={() => {
+              sfx.click();
+              setView('progress');
+            }}
           />
         )}
 
@@ -296,13 +328,20 @@ export default function App() {
             }}
             onResetProgress={handleResetProgress}
             onPracticeWeakSpots={(mode) => handleLaunchGame(mode, true)}
+            onAnswerRecorded={handleAnswerRecorded}
+            onLogDrillSession={handleLogDrillSession}
           />
         )}
 
         {view === 'recap' && lastSession && (
           <StudyRecapView
             session={lastSession}
-            onPlayAgain={() => handleLaunchGame(lastSession.game, lastSession.weakSpotOnly)}
+            onPlayAgain={() =>
+              handleLaunchGame(
+                lastSession.game === 'weak-drill' ? 'bossraid-3d' : lastSession.game,
+                lastSession.weakSpotOnly
+              )
+            }
             onOpenVault={() => {
               sfx.click();
               setView('vault');
@@ -313,45 +352,47 @@ export default function App() {
       </main>
 
       {showDisclosure && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="animate-pop w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 text-slate-700 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
+          <div className="studio-card animate-pop w-full max-w-lg rounded-3xl p-6 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-slate-900">
+              <h2 className="font-display text-lg font-bold text-[var(--sf-text)]">
                 Cosmo Hacks 2026 — AI Tools &amp; Credits Disclosure
               </h2>
               <button
                 type="button"
                 onClick={() => setShowDisclosure(false)}
-                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                className="rounded-full p-1 text-[var(--sf-muted)] hover:bg-[var(--sf-surface-2)] hover:text-[var(--sf-text)] cursor-pointer"
                 aria-label="Close disclosure"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-600">
+            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-[var(--sf-muted)]">
               <p>
-                <strong className="text-slate-900">Division &amp; Theme:</strong> Cosmo Hacks 2026 —
-                Middle &amp; High School Division · <em>Tech for Student &amp; Community Life</em>.
+                <strong className="text-[var(--sf-text)]">Division &amp; Theme:</strong> Cosmo Hacks
+                2026 — Middle &amp; High School Division · <em>Tech for Student &amp; Community Life</em>.
               </p>
               <p>
-                <strong className="text-slate-900">Runtime AI:</strong> None. StudyFort 3D Desktop
-                runs 100% offline inside Electron + Three.js WebGL with zero external servers,
-                logins, or paid AI API keys.
+                <strong className="text-[var(--sf-text)]">Runtime AI:</strong> None. StudyFort 3D
+                Desktop runs 100% offline inside Electron + Three.js WebGL with zero external
+                servers, logins, or paid AI API keys.
               </p>
               <p>
-                <strong className="text-slate-900">3D Asset Pipeline:</strong> All 21 stylized 3D
-                models were sculpted in <code>sculta</code> and multi-joint rigged &amp; animated in{' '}
-                <code>bonedry</code> into local <code>.glb</code> bundles.
+                <strong className="text-[var(--sf-text)]">3D Asset Pipeline:</strong> All 24
+                stylized 3D worlds, towers, props, heroes, and bosses were sculpted in{' '}
+                <code>sculta</code> and multi-joint rigged &amp; animated in <code>bonedry</code>{' '}
+                into local <code>.glb</code> bundles.
               </p>
               <p>
-                <strong className="text-slate-900">Development Assistance:</strong> AI coding tools
-                (Google Antigravity / Gemini) assisted during the official build period with
-                Electron packaging, Three.js 3D engines, UI engineering, and drafting original
-                Cambridge practice items. Direction, product design, testing, and final review were
-                led by the student participant.
+                <strong className="text-[var(--sf-text)]">Development Assistance:</strong> AI coding
+                tools (Google Antigravity / Gemini) assisted during the official build period with
+                Electron packaging, Three.js 3D engines, UI engineering, automated question
+                verification, and drafting original Cambridge practice items. Direction, product
+                design, reference art curation, testing, and final review were led by the student
+                participant.
               </p>
               <p>
-                <strong className="text-slate-900">Curriculum Disclaimer:</strong> Independent
+                <strong className="text-[var(--sf-text)]">Curriculum Disclaimer:</strong> Independent
                 practice questions aligned with Cambridge Pathway syllabuses (Years 7–13); not
                 affiliated with Cambridge Assessment International Education.
               </p>
