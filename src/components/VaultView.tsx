@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Boxes, Check, Coins, Lock, Move3d, Play, Shield, Sparkles } from 'lucide-react';
+import {
+  Boxes,
+  Check,
+  Coins,
+  Footprints,
+  MoveHorizontal,
+  Play,
+  Shield,
+  Swords,
+  Wind,
+} from 'lucide-react';
 import type { HeroSkinId, PlayerProgress } from '../types';
 import { HERO_SKINS, HERO_SKIN_MAP } from '../config/skins';
 import {
+  createCloudMesh,
   createStylizedRenderer,
   disposeScene,
   flatMat,
@@ -25,8 +36,7 @@ interface VaultViewProps {
 type GalleryItem = {
   id: string;
   name: string;
-  tool: 'Sculta + BoneDry' | 'Sculta 3D';
-  category: string;
+  tool: string;
   desc: string;
   model: ModelName;
   isAnimated: boolean;
@@ -34,120 +44,29 @@ type GalleryItem = {
   targetHeight: number;
 };
 
-const ARMORY_GALLERY: GalleryItem[] = [
-  {
-    id: 'enemy_dragon',
-    name: 'Dragon Warlord Boss',
-    tool: 'Sculta + BoneDry',
-    category: 'TD Boss',
-    desc: 'Multi-part lofted Sculta dragon rigged in BoneDry with synchronized flapping bat-wings & sweeping tail.',
-    model: 'enemy_dragon',
-    isAnimated: true,
-    clips: ['fly'],
-    targetHeight: 1.25,
-  },
-  {
-    id: 'boss_colossus',
-    name: 'Relic Colossus Boss',
-    tool: 'Sculta + BoneDry',
-    category: 'Boss Raid',
-    desc: 'Giant armored guardian with crowned war-helm, glowing furnace core, greatsword & 5 packed BoneDry clips.',
-    model: 'boss_colossus',
-    isAnimated: true,
-    clips: ['idle', 'walk', 'attack', 'hit', 'fall'],
-    targetHeight: 2.4,
-  },
-  {
-    id: 'enemy_orc',
-    name: 'Orc Warbrute',
-    tool: 'Sculta + BoneDry',
-    category: 'Enemy Rig',
-    desc: 'Broad-shouldered spiked armor brute wielding a double-headed battle axe, animated in BoneDry.',
-    model: 'enemy_orc',
-    isAnimated: true,
-    clips: ['walk', 'attack', 'hit'],
-    targetHeight: 2.2,
-  },
-  {
-    id: 'enemy_knight',
-    name: 'Dread Iron Knight',
-    tool: 'Sculta + BoneDry',
-    category: 'Enemy Rig',
-    desc: 'Horned greathelm raider carrying a golden tower shield and halberd.',
-    model: 'enemy_knight',
-    isAnimated: true,
-    clips: ['walk', 'attack', 'hit'],
-    targetHeight: 2.2,
-  },
-  {
-    id: 'enemy_goblin',
-    name: 'Goblin Scout',
-    tool: 'Sculta + BoneDry',
-    category: 'Enemy Rig',
-    desc: 'Fast, pointy-eared raider with curved blade and wooden buckler.',
-    model: 'enemy_goblin',
-    isAnimated: true,
-    clips: ['run', 'walk', 'hit'],
-    targetHeight: 1.9,
-  },
-  {
-    id: 'castle_keep',
-    name: 'Citadel Stronghold',
-    tool: 'Sculta 3D',
-    category: 'Architecture',
-    desc: 'Crenellated curtain wall, arched gatehouse, 4 conical watchtowers & curved sheet royal banner.',
-    model: 'castle_keep',
-    isAnimated: false,
-    targetHeight: 2.5,
-  },
-  {
-    id: 'tower_archer',
-    name: 'Archer Watchtower',
-    tool: 'Sculta 3D',
-    category: 'TD Tower',
-    desc: 'Buttressed octagonal masonry with cut doorway, timber balcony brackets & mounted ballista.',
-    model: 'tower_archer',
-    isAnimated: false,
-    targetHeight: 2.5,
-  },
-  {
-    id: 'tower_cannon',
-    name: 'Cannon Bastion',
-    tool: 'Sculta 3D',
-    category: 'TD Tower',
-    desc: 'Crenellated stone drum, iron collar, wheeled timber carriage, cannonballs & flared bronze mortar.',
-    model: 'tower_cannon',
-    isAnimated: false,
-    targetHeight: 2.3,
-  },
-  {
-    id: 'tower_ice',
-    name: 'Frost Obelisk',
-    tool: 'Sculta 3D',
-    category: 'TD Tower',
-    desc: 'Hexagonal glacier sanctuary cradling a glowing crystal spire & twin tilted frost rings.',
-    model: 'tower_ice',
-    isAnimated: false,
-    targetHeight: 2.5,
-  },
-  {
-    id: 'tower_lightning',
-    name: 'Storm Spire',
-    tool: 'Sculta 3D',
-    category: 'TD Tower',
-    desc: 'Stepped obsidian citadel with curved brass arc pylons, triple induction coils & plasma orb.',
-    model: 'tower_lightning',
-    isAnimated: false,
-    targetHeight: 2.5,
-  },
+const MODEL_GALLERY: GalleryItem[] = [
+  { id: 'enemy_dragon', name: 'Dragon Boss', tool: 'Sculta + BoneDry', desc: 'Two-segment flapping bat-wings & roaring jaw.', model: 'enemy_dragon', isAnimated: true, clips: ['fly'], targetHeight: 1.25 },
+  { id: 'boss_colossus', name: 'Relic Colossus', tool: 'Sculta + BoneDry', desc: 'Crowned giant subject boss with brass furnace core.', model: 'boss_colossus', isAnimated: true, clips: ['idle', 'walk', 'attack', 'hit'], targetHeight: 2.35 },
+  { id: 'enemy_orc', name: 'Orc Warbrute', tool: 'Sculta + BoneDry', desc: 'Spiked pauldrons & double-headed crescent axe.', model: 'enemy_orc', isAnimated: true, clips: ['walk', 'attack', 'hit'], targetHeight: 2.1 },
+  { id: 'enemy_knight', name: 'Dread Knight', tool: 'Sculta + BoneDry', desc: 'Swept-horn greathelm, golden tower shield & halberd.', model: 'enemy_knight', isAnimated: true, clips: ['walk', 'attack', 'hit'], targetHeight: 2.1 },
+  { id: 'castle_keep', name: 'Citadel Keep', tool: 'Sculta 3D', desc: 'Boolean-cut Gothic windows, portcullis & battlements.', model: 'castle_keep', isAnimated: false, targetHeight: 2.45 },
+  { id: 'tower_archer', name: 'Archer Keep', tool: 'Sculta 3D', desc: 'Buttressed octagonal masonry & mounted ballista.', model: 'tower_archer', isAnimated: false, targetHeight: 2.4 },
+  { id: 'tower_ice', name: 'Frost Obelisk', tool: 'Sculta 3D', desc: 'Hexagonal glacier altar & orbiting cryo rings.', model: 'tower_ice', isAnimated: false, targetHeight: 2.4 },
+  { id: 'tower_cannon', name: 'Cannon Bastion', tool: 'Sculta 3D', desc: 'Fortified drum, iron collar & siege mortar.', model: 'tower_cannon', isAnimated: false, targetHeight: 2.25 },
+  { id: 'tower_lightning', name: 'Storm Spire', tool: 'Sculta 3D', desc: 'Obsidian spire with copper induction coils & plasma orb.', model: 'tower_lightning', isAnimated: false, targetHeight: 2.4 },
 ];
 
-const HERO_CLIPS = ['idle', 'run', 'jump', 'attack', 'hit', 'fall'] as const;
+const HERO_ANIM_BUTTONS: { id: 'idle' | 'run' | 'jump' | 'attack'; label: string; icon: typeof Play }[] = [
+  { id: 'idle', label: 'Idle', icon: Play },
+  { id: 'run', label: 'Run', icon: Footprints },
+  { id: 'jump', label: 'Jump', icon: Wind },
+  { id: 'attack', label: 'Attack', icon: Swords },
+];
 
 export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
   const [tab, setTab] = useState<'heroes' | 'gallery'>('heroes');
   const [previewSkin, setPreviewSkin] = useState<HeroSkinId>(progress.equippedSkin);
-  const [previewGalleryId, setPreviewGalleryId] = useState<string>(ARMORY_GALLERY[0].id);
+  const [previewGalleryId, setPreviewGalleryId] = useState<string>(MODEL_GALLERY[0].id);
   const [activeClip, setActiveClip] = useState<string>('idle');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -155,9 +74,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
   const actorRef = useRef<AnimatedActor | null>(null);
 
   const skinSpec = HERO_SKIN_MAP[previewSkin];
-  const gallerySpec = ARMORY_GALLERY.find((g) => g.id === previewGalleryId) ?? ARMORY_GALLERY[0];
-  const isUnlocked = progress.unlockedSkins.includes(previewSkin);
-  const isEquipped = progress.equippedSkin === previewSkin;
+  const gallerySpec = MODEL_GALLERY.find((g) => g.id === previewGalleryId) ?? MODEL_GALLERY[0];
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -166,45 +83,71 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
 
     const renderer = createStylizedRenderer(canvas);
     const scene = new THREE.Scene();
+
+    // Bright sunlit pastel daylight sky (Matches Reference Image 2!)
     setupSunlitLighting(scene, {
-      skyTop: '#164E63',
-      skyMid: '#3190BF',
-      skyBottom: '#FDE6B1',
-      sunPos: [9, 15, 11],
+      skyTop: '#CBE6FF',
+      skyMid: '#E6F3FF',
+      skyBottom: '#FFFFFF',
+      sunPos: [8, 16, 14],
       shadowBounds: 10,
     });
+    const studioFill = new THREE.DirectionalLight(0xfffaf0, 0.7);
+    studioFill.position.set(-6, 6, 12);
+    scene.add(studioFill);
 
-    const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(38, 16 / 10, 0.1, 60);
     const isWideDragon = tab === 'gallery' && gallerySpec.id === 'enemy_dragon';
-    camera.position.set(0, isWideDragon ? 2.75 : 2.35, isWideDragon ? 7.2 : 5.6);
-    camera.lookAt(0, isWideDragon ? 1.55 : 1.25, 0);
+    camera.position.set(0, isWideDragon ? 2.5 : 2.05, isWideDragon ? 7.2 : 5.4);
+    camera.lookAt(0, isWideDragon ? 1.45 : 1.15, 0);
 
+    // Sculpted light-stone octagonal pedestal dais (Matches Reference Image 2!)
     const pedBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.85, 2.2, 0.55, 10),
-      flatMat(0x525d66, { roughness: 0.85 })
+      new THREE.CylinderGeometry(1.9, 2.25, 0.42, 8),
+      flatMat(0xd6cfc2, { roughness: 0.85 })
     );
-    pedBase.position.y = -0.28;
+    pedBase.position.y = -0.21;
     pedBase.receiveShadow = true;
     scene.add(pedBase);
 
-    const trimColor = tab === 'heroes' ? skinSpec.trimHex : 0xf5b731;
     const pedTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.52, 1.62, 0.16, 10),
-      flatMat(trimColor, { metalness: 0.5, roughness: 0.32 })
+      new THREE.CylinderGeometry(1.56, 1.66, 0.14, 8),
+      flatMat(0xe8e2d5, { roughness: 0.78 })
     );
-    pedTop.position.y = 0.04;
+    pedTop.position.y = 0.06;
     pedTop.receiveShadow = true;
     scene.add(pedTop);
 
+    const pedRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.58, 0.045, 8, 24),
+      flatMat(0xd4a442, { metalness: 0.55, roughness: 0.35 })
+    );
+    pedRing.rotation.x = Math.PI / 2;
+    pedRing.position.y = 0.12;
+    scene.add(pedRing);
+
+    // Puffy white clouds in background
+    const clouds: THREE.Group[] = [];
+    for (const [cx, cy, cz, cs] of [
+      [-4.2, 3.0, -6.5, 0.72],
+      [4.5, 3.3, -7.2, 0.85],
+      [2.8, 1.8, -5.8, 0.45],
+    ] as [number, number, number, number][]) {
+      const cl = createCloudMesh(cs);
+      cl.position.set(cx, cy, cz);
+      scene.add(cl);
+      clouds.push(cl);
+    }
+
     const turntable = new THREE.Group();
-    turntable.position.y = 0.12;
+    turntable.position.y = 0.14;
     scene.add(turntable);
 
     let currentActor: AnimatedActor | null = null;
 
     void (async () => {
       if (tab === 'heroes') {
-        const actor = await instantiateHeroActor(previewSkin, 2.2);
+        const actor = await instantiateHeroActor(previewSkin, 2.25);
         if (disposed) {
           actor.dispose();
           return;
@@ -217,12 +160,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
       } else if (gallerySpec.isAnimated) {
         const defaultClip = gallerySpec.clips?.[0] ?? 'idle';
         const actor = await instantiateMonsterActor(
-          gallerySpec.model as
-            | 'enemy_goblin'
-            | 'enemy_orc'
-            | 'enemy_knight'
-            | 'enemy_dragon'
-            | 'boss_colossus',
+          gallerySpec.model as 'enemy_orc' | 'enemy_knight' | 'enemy_dragon' | 'boss_colossus',
           'orc',
           {
             targetHeight: gallerySpec.targetHeight,
@@ -237,16 +175,11 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
         currentActor = actor;
         actorRef.current = actor;
         actor.play(defaultClip, 0.01);
-        // Auto-fit wide winged models cleanly above the turntable pedestal
         const box = new THREE.Box3().setFromObject(actor.group);
         const sz = box.getSize(new THREE.Vector3());
         const maxSpan = Math.max(sz.x, sz.z, 0.01);
-        if (maxSpan > 3.1) {
-          actor.group.scale.multiplyScalar(3.1 / maxSpan);
-        }
-        if (gallerySpec.id === 'enemy_dragon') {
-          actor.group.position.y = 0.72;
-        }
+        if (maxSpan > 3.1) actor.group.scale.multiplyScalar(3.1 / maxSpan);
+        if (gallerySpec.id === 'enemy_dragon') actor.group.position.y = 0.65;
         turntable.add(actor.group);
         setActiveClip(defaultClip);
       } else {
@@ -256,7 +189,8 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
       }
     })();
 
-    let rotY = -0.35;
+    // Start front-facing (+Z straight toward camera!)
+    let rotY = 0;
     let dragging = false;
     let lastX = 0;
 
@@ -297,8 +231,8 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       t += dt;
-      if (!dragging) rotY += dt * 0.45;
-      turntable.rotation.y = rotY;
+      // Gentle showcase sway when not dragging (keeps hero facing front clearly!)
+      turntable.rotation.y = dragging ? rotY : rotY + Math.sin(t * 0.6) * 0.22;
       currentActor?.update(dt, t, 0.35, 0);
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
@@ -316,249 +250,257 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
       actorRef.current = null;
       disposeScene(scene, renderer);
     };
-  }, [gallerySpec, previewSkin, skinSpec.trimHex, tab]);
+  }, [gallerySpec, previewSkin, tab]);
 
   const handlePlayClip = (clip: string) => {
     setActiveClip(clip);
     const a = actorRef.current;
     if (!a) return;
-    if (clip === 'jump' || clip === 'attack' || clip === 'hit' || clip === 'fall') {
-      a.playOneShot(clip, clip === 'fall' ? 1.2 : 0.65, 0.08);
+    if (clip === 'jump' || clip === 'attack' || clip === 'hit') {
+      a.playOneShot(clip, 0.65, 0.08);
     } else {
       a.play(clip, 0.12);
     }
   };
 
-  const handleSkinAction = () => {
-    const res = onUnlockOrEquip(previewSkin);
+  const handleSkinAction = (skinId: HeroSkinId) => {
+    const res = onUnlockOrEquip(skinId);
     if (res.error) setNotice(res.error);
-    else if (res.unlockedNow) setNotice(`Unlocked & equipped ${skinSpec.name}!`);
-    else setNotice(`Equipped ${skinSpec.name} across all 3D worlds!`);
+    else if (res.unlockedNow) setNotice(`Unlocked & equipped ${HERO_SKIN_MAP[skinId].name}!`);
+    else setNotice(`Equipped ${HERO_SKIN_MAP[skinId].name}!`);
   };
 
-  const availableClips =
-    tab === 'heroes' ? [...HERO_CLIPS] : gallerySpec.isAnimated ? (gallerySpec.clips ?? []) : [];
-
   return (
-    <div className="relative h-[calc(100vh-48px)] w-full overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        className="block h-full w-full cursor-grab active:cursor-grabbing touch-none"
-      />
+    <div className="h-[calc(100vh-54px)] w-full overflow-hidden bg-[#F5F7FA] p-5">
+      <div className="mx-auto grid h-full max-w-[1440px] grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* LEFT: SUNLIT 3D TURNTABLE STAGE (Matches Reference Image 2!) */}
+        <div className="studio-card relative flex min-h-[380px] flex-col overflow-hidden rounded-3xl lg:col-span-8">
+          <canvas
+            ref={canvasRef}
+            className="block h-full w-full flex-1 cursor-grab active:cursor-grabbing touch-none"
+          />
 
-      {/* Left Floating Info & BoneDry Animation Controller */}
-      <div className="pointer-events-none absolute top-4 left-4 flex max-w-sm flex-col gap-2.5">
-        {/* Mode Switcher: Hero Skins vs Sculta/BoneDry Armory Gallery */}
-        <div className="pointer-events-auto hud-panel inline-flex w-fit gap-1 rounded-xl p-1">
-          <button
-            type="button"
-            onClick={() => setTab('heroes')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
-              tab === 'heroes'
-                ? 'bg-[#F5B731] text-[#1A1204]'
-                : 'text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            <Shield className="h-3.5 w-3.5" />
-            6 Hero Skins
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('gallery')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
-              tab === 'gallery'
-                ? 'bg-[#38BDF8] text-[#071D2B]'
-                : 'text-slate-300 hover:bg-white/10'
-            }`}
-          >
-            <Boxes className="h-3.5 w-3.5" />
-            3D Model Gallery
-          </button>
-        </div>
-
-        <div className="pointer-events-auto hud-panel rounded-2xl p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
-                tab === 'heroes'
-                  ? skinSpec.rarityBadge
-                  : 'border-sky-400/45 bg-sky-500/20 text-sky-200'
+          {/* Top-Left Switcher: Hero Skins vs 3D Model Gallery */}
+          <div className="absolute top-4 left-4 flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 p-1 shadow-sm backdrop-blur-sm">
+            <button
+              type="button"
+              onClick={() => setTab('heroes')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                tab === 'heroes' ? 'bg-amber-400 text-slate-900' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {tab === 'heroes' ? skinSpec.rarity : `${gallerySpec.tool} · ${gallerySpec.category}`}
+              <Shield className="h-3.5 w-3.5" />
+              Hero Skins
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('gallery')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                tab === 'gallery' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Boxes className="h-3.5 w-3.5" />
+              3D Gallery
+            </button>
+          </div>
+
+          {/* Bottom-Center Controls: Drag Hint + 4 Tactile Animation Pills */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-5 flex flex-col items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/92 px-3.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm">
+              <MoveHorizontal className="h-3.5 w-3.5 text-slate-400" />
+              Drag to rotate 360°
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-200">
-              <Move3d className="h-3.5 w-3.5" />
-              Drag 360°
+
+            {tab === 'heroes' ? (
+              <div className="pointer-events-auto flex items-center gap-2">
+                {HERO_ANIM_BUTTONS.map((btn) => {
+                  const Icon = btn.icon;
+                  const active = activeClip === btn.id;
+                  return (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => handlePlayClip(btn.id)}
+                      className={`btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-b-4 px-4 py-2 text-xs font-bold shadow-sm transition cursor-pointer ${
+                        active
+                          ? 'border-amber-400 bg-amber-50 text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className={`h-3.5 w-3.5 ${active ? 'text-amber-500' : 'text-slate-400'}`} />
+                      {btn.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              gallerySpec.isAnimated &&
+              gallerySpec.clips && (
+                <div className="pointer-events-auto flex items-center gap-2">
+                  {gallerySpec.clips.map((clip) => (
+                    <button
+                      key={clip}
+                      type="button"
+                      onClick={() => handlePlayClip(clip)}
+                      className={`btn-tactile rounded-xl border-2 border-b-4 px-4 py-2 text-xs font-bold capitalize cursor-pointer ${
+                        activeClip === clip
+                          ? 'border-blue-500 bg-blue-50 text-blue-800'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {clip}
+                    </button>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT: CLEAN WHITE HERO VAULT / MODEL DRAWER (Matches Reference Image 2!) */}
+        <div className="studio-card flex flex-col overflow-hidden rounded-3xl p-5 lg:col-span-4">
+          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h1 className="font-display text-xl font-bold text-slate-900">
+                {tab === 'heroes' ? 'Hero Vault' : '3D Craft Gallery'}
+              </h1>
+              <p className="text-xs font-semibold text-slate-500">
+                {tab === 'heroes'
+                  ? `${progress.unlockedSkins.length}/6 Unlocked`
+                  : `${MODEL_GALLERY.length} Sculta & BoneDry Assets`}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 tabular-nums text-xs font-extrabold text-amber-800">
+              <Coins className="h-3.5 w-3.5 text-amber-500" />
+              {progress.coins}
             </span>
           </div>
 
-          <h1 className="mt-2 font-display text-2xl font-bold text-white">
-            {tab === 'heroes' ? skinSpec.name : gallerySpec.name}
-          </h1>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            {tab === 'heroes' ? skinSpec.description : gallerySpec.desc}
-          </p>
-
-          {availableClips.length > 0 && (
-            <div className="mt-3">
-              <div className="mb-1.5 font-mono text-[10px] font-extrabold uppercase text-slate-400">
-                BoneDry Animation Clips
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {availableClips.map((clip) => (
-                  <button
-                    key={clip}
-                    type="button"
-                    onClick={() => handlePlayClip(clip)}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold capitalize transition cursor-pointer ${
-                      activeClip === clip
-                        ? 'bg-[#38BDF8] text-[#071D2B]'
-                        : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                    }`}
-                  >
-                    <Play className="h-2.5 w-2.5 fill-current" />
-                    {clip}
-                  </button>
-                ))}
-              </div>
+          {notice && (
+            <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+              {notice}
             </div>
           )}
 
-          {tab === 'heroes' && (
-            <>
-              <button
-                type="button"
-                onClick={handleSkinAction}
-                disabled={isEquipped}
-                className={`btn-game mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold cursor-pointer ${
-                  isEquipped
-                    ? 'border border-emerald-400/40 bg-emerald-500/20 text-emerald-300 cursor-default'
-                    : isUnlocked
-                      ? 'bg-[#22C55E] text-[#072011] shadow-[0_4px_0_#15803D]'
-                      : progress.coins >= skinSpec.price
-                        ? 'bg-[#F5B731] text-[#1A1204] shadow-[0_4px_0_#9A5F0C]'
-                        : 'border border-white/15 bg-white/8 text-slate-400'
-                }`}
-              >
-                {isEquipped ? (
-                  <>
-                    <Check className="h-4 w-4" />
-                    Currently Equipped
-                  </>
-                ) : isUnlocked ? (
-                  <>
-                    <Shield className="h-4 w-4" />
-                    Equip 3D Hero
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Unlock for {skinSpec.price} Study Coins
-                  </>
-                )}
-              </button>
-
-              {notice && (
-                <div className="mt-2.5 rounded-xl bg-[#F5B731]/15 px-3 py-1.5 text-[11px] font-bold text-[#FFD97D]">
-                  {notice}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Right Floating Catalog Drawer */}
-      <div className="pointer-events-auto absolute top-4 right-4 bottom-4 flex w-80 flex-col gap-2 overflow-y-auto pr-1">
-        <div className="hud-panel flex items-center justify-between rounded-2xl px-4 py-2.5">
-          <span className="font-display text-sm font-bold text-white">
+          <div className="flex-1 space-y-2.5 overflow-y-auto pr-1">
             {tab === 'heroes'
-              ? `Hero Skins (${progress.unlockedSkins.length}/6)`
-              : `Crafted 3D Models (${ARMORY_GALLERY.length})`}
-          </span>
-          <span className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-[#FFD97D]">
-            <Coins className="h-3.5 w-3.5 text-[#F5B731]" />
-            {progress.coins}
-          </span>
-        </div>
+              ? HERO_SKINS.map((sk) => {
+                  const owned = progress.unlockedSkins.includes(sk.id);
+                  const equipped = progress.equippedSkin === sk.id;
+                  const selected = previewSkin === sk.id;
+                  const swatch = `#${sk.armorHex.toString(16).padStart(6, '0')}`;
+                  return (
+                    <div
+                      key={sk.id}
+                      onClick={() => {
+                        setPreviewSkin(sk.id);
+                        setNotice(null);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') setPreviewSkin(sk.id);
+                      }}
+                      className={`rounded-2xl border-2 p-3.5 transition cursor-pointer ${
+                        selected
+                          ? 'border-blue-500 bg-blue-50/35 shadow-sm'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                            style={{ backgroundColor: swatch }}
+                          >
+                            <Shield className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-display text-sm font-bold text-slate-900">
+                              {sk.name}
+                            </div>
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {sk.rarity}
+                            </span>
+                          </div>
+                        </div>
 
-        {tab === 'heroes'
-          ? HERO_SKINS.map((sk) => {
-              const owned = progress.unlockedSkins.includes(sk.id);
-              const active = progress.equippedSkin === sk.id;
-              const selected = previewSkin === sk.id;
-              const swatch = `#${sk.armorHex.toString(16).padStart(6, '0')}`;
-              const trim = `#${sk.trimHex.toString(16).padStart(6, '0')}`;
-
-              return (
-                <button
-                  key={sk.id}
-                  type="button"
-                  onClick={() => {
-                    setPreviewSkin(sk.id);
-                    setNotice(null);
-                  }}
-                  className={`hud-panel flex items-center justify-between gap-3 rounded-2xl p-3 text-left transition cursor-pointer ${
-                    selected ? 'border-[#F5B731] ring-2 ring-[#F5B731]/30' : 'hover:border-white/30'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="h-9 w-9 shrink-0 rounded-xl border-2"
-                      style={{ backgroundColor: swatch, borderColor: trim }}
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-sm font-bold text-white">
-                        {sk.name}
+                        {equipped ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Equipped
+                          </span>
+                        ) : owned ? (
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                            Owned
+                          </span>
+                        ) : (
+                          <span className="tabular-nums text-xs font-extrabold text-slate-700">
+                            {sk.price} Coins
+                          </span>
+                        )}
                       </div>
-                      <span
-                        className={`inline-block rounded border px-1.5 py-0.2 text-[9px] font-extrabold ${sk.rarityBadge}`}
-                      >
-                        {sk.rarity}
-                      </span>
+
+                      {selected && (
+                        <div className="mt-3 border-t border-slate-200/70 pt-3">
+                          <p className="text-xs leading-relaxed text-slate-600">{skinSpec.description}</p>
+                          {!equipped && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSkinAction(sk.id);
+                              }}
+                              className={`btn-tactile mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs font-bold cursor-pointer ${
+                                owned
+                                  ? 'btn-primary-emerald'
+                                  : progress.coins >= sk.price
+                                    ? 'btn-primary-gold'
+                                    : 'border border-slate-200 bg-slate-100 text-slate-400'
+                              }`}
+                            >
+                              {owned ? (
+                                'Equip Skin'
+                              ) : (
+                                <>
+                                  <Coins className="h-3.5 w-3.5" />
+                                  Unlock · {sk.price} Coins
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  {active ? (
-                    <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
-                      ON
-                    </span>
-                  ) : owned ? (
-                    <span className="text-[11px] font-bold text-slate-400">Owned</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-[#FFD97D]">
-                      <Lock className="h-3 w-3 text-slate-400" />
-                      {sk.price}
-                    </span>
-                  )}
-                </button>
-              );
-            })
-          : ARMORY_GALLERY.map((item) => {
-              const selected = previewGalleryId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPreviewGalleryId(item.id)}
-                  className={`hud-panel flex items-center justify-between gap-2 rounded-2xl p-3 text-left transition cursor-pointer ${
-                    selected ? 'border-[#38BDF8] ring-2 ring-[#38BDF8]/30' : 'hover:border-white/30'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-display text-sm font-bold text-white">
-                      {item.name}
-                    </div>
-                    <div className="text-[10px] font-bold text-slate-400">
-                      {item.tool} · {item.category}
-                    </div>
-                  </div>
-                  <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-                    3D
-                  </span>
-                </button>
-              );
-            })}
+                  );
+                })
+              : MODEL_GALLERY.map((item) => {
+                  const selected = previewGalleryId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setPreviewGalleryId(item.id)}
+                      className={`w-full rounded-2xl border-2 p-3 text-left transition cursor-pointer ${
+                        selected
+                          ? 'border-blue-500 bg-blue-50/40'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-sm font-bold text-slate-900">
+                          {item.name}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {item.tool}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
+                    </button>
+                  );
+                })}
+          </div>
+        </div>
       </div>
     </div>
   );

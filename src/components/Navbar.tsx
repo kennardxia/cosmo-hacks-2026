@@ -2,49 +2,52 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Castle,
+  CheckCircle2,
   Coins,
   Flame,
+  Home,
   Info,
   Maximize2,
   Minimize2,
   Minus,
   Play,
-  Shield,
+  Shirt,
+  Volume1,
   Volume2,
   VolumeX,
-  WifiOff,
   X,
 } from 'lucide-react';
 import type { AppView } from '../types';
-import { computeRank } from '../config/subjects';
 
 interface NavbarProps {
   view: AppView;
-  xp: number;
   coins: number;
   dailyStreak: number;
   muted: boolean;
+  volume: number;
   weakSpotCount: number;
-  onNavigate: (view: 'hub' | 'vault' | 'progress') => void;
+  onNavigate: (view: 'home' | 'hub' | 'vault' | 'progress') => void;
   onToggleMute: () => void;
+  onChangeVolume: (vol: number) => void;
   onOpenDisclosure: () => void;
 }
 
 export function Navbar({
   view,
-  xp,
   coins,
   dailyStreak,
   muted,
+  volume,
   weakSpotCount,
   onNavigate,
   onToggleMute,
+  onChangeVolume,
   onOpenDisclosure,
 }: NavbarProps) {
   const inGame = view === 'td-3d' || view === 'skytiles-3d' || view === 'bossraid-3d';
-  const rank = computeRank(xp);
   const desktop = typeof window !== 'undefined' ? window.studyfortDesktop : undefined;
   const [winState, setWinState] = useState({ maximized: false, fullscreen: false });
+  const [showVol, setShowVol] = useState(false);
 
   useEffect(() => {
     if (!desktop) return;
@@ -62,159 +65,188 @@ export function Navbar({
     }
   };
 
-  const playActive = view === 'hub' || inGame || view === 'recap';
+  const tabs: {
+    id: 'home' | 'hub' | 'vault' | 'progress';
+    label: string;
+    icon: typeof Home;
+    active: boolean;
+    activeClass: string;
+  }[] = [
+    {
+      id: 'home',
+      label: 'Home',
+      icon: Home,
+      active: view === 'home',
+      activeClass: 'bg-blue-600 text-white shadow-sm',
+    },
+    {
+      id: 'hub',
+      label: 'Play',
+      icon: Play,
+      active: view === 'hub' || inGame || view === 'recap',
+      activeClass: 'bg-blue-600 text-white shadow-sm',
+    },
+    {
+      id: 'vault',
+      label: 'Skins',
+      icon: Shirt,
+      active: view === 'vault',
+      activeClass: 'bg-amber-400 text-slate-900 shadow-sm',
+    },
+    {
+      id: 'progress',
+      label: 'Progress',
+      icon: BarChart3,
+      active: view === 'progress',
+      activeClass: 'bg-emerald-600 text-white shadow-sm',
+    },
+  ];
+
+  const VolIcon = muted || volume <= 0.01 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
   return (
-    <header className="desktop-drag sticky top-0 z-40 flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-[#D7A647]/30 bg-gradient-to-b from-[#172933] to-[#112028] px-3 shadow-[0_3px_14px_rgba(0,0,0,0.45)]">
-      {/* Left: Refined Game Studio Emblem + Underlined Tab Bar (Matches Reference Mockups!) */}
-      <div className="desktop-no-drag flex h-full items-center gap-4">
+    <header className="desktop-drag sticky top-0 z-40 flex h-[54px] shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      {/* Left: Clean Brand Logo */}
+      <div className="desktop-no-drag flex items-center gap-2.5">
         <button
           type="button"
-          onClick={() => onNavigate('hub')}
-          className="flex items-center gap-2.5 text-left transition hover:opacity-95 cursor-pointer"
+          onClick={() => onNavigate('home')}
+          className="flex items-center gap-2.5 text-left transition hover:opacity-90 cursor-pointer"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5B860]/60 bg-gradient-to-b from-[#23433B] to-[#132924] text-[#F5C451] shadow-inner">
-            <Castle className="h-4.5 w-4.5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+            <Castle className="h-5 w-5" />
           </div>
           <div className="leading-tight">
-            <div className="font-display text-[15px] font-bold tracking-tight text-[#F6F3EA]">
-              StudyFort <span className="text-[#F5C451]">3D</span>
+            <div className="font-display text-base font-bold tracking-tight text-slate-900">
+              StudyFort <span className="text-blue-600">3D</span>
             </div>
-            <div className="text-[10px] font-semibold text-slate-400">
+            <div className="text-[10.5px] font-semibold text-slate-500">
               {desktop ? 'Desktop v2.0' : 'Offline 3D Studio'}
             </div>
           </div>
         </button>
-
-        <div className="h-6 w-px bg-white/10" />
-
-        <nav className="flex h-full items-stretch gap-1">
-          <button
-            type="button"
-            onClick={() => onNavigate('hub')}
-            className={`relative flex items-center gap-1.5 px-3.5 text-xs font-bold transition cursor-pointer ${
-              playActive
-                ? 'bg-gradient-to-t from-[#F5C451]/16 to-transparent text-[#FCE38A]'
-                : 'text-slate-300 hover:bg-white/6 hover:text-white'
-            }`}
-          >
-            <Play className={`h-3.5 w-3.5 ${playActive ? 'fill-[#F5C451] text-[#F5C451]' : ''}`} />
-            <span>Play 3D</span>
-            {playActive && (
-              <span className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-gradient-to-r from-[#D49123] via-[#FCE38A] to-[#D49123]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('vault')}
-            className={`relative flex items-center gap-1.5 px-3.5 text-xs font-bold transition cursor-pointer ${
-              view === 'vault'
-                ? 'bg-gradient-to-t from-[#F5C451]/16 to-transparent text-[#FCE38A]'
-                : 'text-slate-300 hover:bg-white/6 hover:text-white'
-            }`}
-          >
-            <Shield className={`h-3.5 w-3.5 ${view === 'vault' ? 'text-[#F5C451]' : ''}`} />
-            <span>3D Vault</span>
-            {view === 'vault' && (
-              <span className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-gradient-to-r from-[#D49123] via-[#FCE38A] to-[#D49123]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('progress')}
-            className={`relative flex items-center gap-1.5 px-3.5 text-xs font-bold transition cursor-pointer ${
-              view === 'progress'
-                ? 'bg-gradient-to-t from-[#38BDF8]/16 to-transparent text-[#7DD3FC]'
-                : 'text-slate-300 hover:bg-white/6 hover:text-white'
-            }`}
-          >
-            <BarChart3 className={`h-3.5 w-3.5 ${view === 'progress' ? 'text-[#38BDF8]' : ''}`} />
-            <span>Progress</span>
-            {weakSpotCount > 0 && (
-              <span className="rounded-full bg-[#EF5B3B] px-1.5 py-0.2 tabular-nums text-[10px] font-extrabold text-white">
-                {weakSpotCount}
-              </span>
-            )}
-            {view === 'progress' && (
-              <span className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-gradient-to-r from-[#0284C7] via-[#7DD3FC] to-[#0284C7]" />
-            )}
-          </button>
-        </nav>
       </div>
 
-      {/* Right: Sculpted Resource Pills + Utility Icons + Native Window Controls */}
+      {/* Center: 4 Simple Clean Navigation Tabs */}
+      <nav className="desktop-no-drag flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onNavigate(tab.id)}
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                tab.active
+                  ? tab.activeClass
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <Icon className={`h-3.5 w-3.5 ${tab.id === 'hub' && tab.active ? 'fill-current' : ''}`} />
+              <span>{tab.label}</span>
+              {tab.id === 'progress' && weakSpotCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.2 tabular-nums text-[10px] font-extrabold ${
+                    tab.active ? 'bg-white/25 text-white' : 'bg-rose-500 text-white'
+                  }`}
+                >
+                  {weakSpotCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Right: Clean Resource Pills + Master Volume Slider + Info + Native Window Controls */}
       <div className="desktop-no-drag flex items-center gap-2">
-        <div className="flex items-center gap-1.5 rounded-full border border-[#D7A647]/45 bg-[#0D1A21] px-2.5 py-1 tabular-nums text-xs font-extrabold text-[#FCE38A] shadow-inner">
-          <Coins className="h-3.5 w-3.5 text-[#F5C451]" />
+        <div className="flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 tabular-nums text-xs font-extrabold text-amber-800">
+          <Coins className="h-3.5 w-3.5 text-amber-500" />
           <span>{coins}</span>
         </div>
 
         <div
-          className="hidden items-center gap-1.5 rounded-full border border-white/14 bg-[#0D1A21] px-2.5 py-1 tabular-nums text-xs font-bold text-slate-200 md:flex"
-          title={`${rank.title} · ${xp} XP`}
+          className="hidden items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 tabular-nums text-xs font-extrabold text-orange-700 md:flex"
+          title="Daily Study Streak"
         >
-          <span className="text-[#FCE38A]">Lv.{rank.level}</span>
-          <span className="text-white/20">·</span>
-          <span className="inline-flex items-center gap-0.5 text-[#FFA68A]">
-            <Flame className="h-3.5 w-3.5 fill-[#F97316] text-[#F97316]" />
-            {Math.max(1, dailyStreak)}d
-          </span>
+          <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
+          <span>{Math.max(1, dailyStreak)}d</span>
         </div>
 
         <div
-          className="hidden items-center gap-1.5 rounded-full border border-emerald-400/30 bg-[#102624] px-2.5 py-1 text-[11px] font-bold text-emerald-300 lg:flex"
-          title="100% Offline Desktop & 3D Engine"
+          className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 lg:flex"
+          title="100% Offline Desktop App — Zero Login or Paid AI APIs"
         >
-          <WifiOff className="h-3 w-3" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
           <span>Offline 3D</span>
         </div>
 
-        <div className="flex items-center gap-1">
+        {/* Volume Slider Popover + Mute Toggle */}
+        <div className="relative">
           <button
             type="button"
-            onClick={onOpenDisclosure}
-            title="Cosmo Hacks 2026 AI & Credits Disclosure"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-[#0E1C24] text-slate-300 hover:border-[#D7A647]/50 hover:text-[#FCE38A] cursor-pointer"
+            onClick={() => setShowVol((v) => !v)}
+            title="Audio Volume & Mute"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
-            <Info className="h-3.5 w-3.5" />
+            <VolIcon className={`h-4 w-4 ${muted ? 'text-slate-400' : 'text-slate-700'}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleMute}
-            title={muted ? 'Unmute Audio' : 'Mute Audio'}
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-[#0E1C24] text-slate-200 hover:border-[#D7A647]/50 cursor-pointer"
-          >
-            {muted ? (
-              <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 text-[#F5C451]" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleFullscreen}
-            title="Toggle Fullscreen (F11)"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/12 bg-[#0E1C24] text-slate-200 hover:border-[#D7A647]/50 cursor-pointer"
-          >
-            {winState.fullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </button>
+          {showVol && (
+            <div className="animate-pop absolute right-0 top-10 z-50 flex w-52 items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xl">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                title={muted ? 'Unmute' : 'Mute'}
+              >
+                <VolIcon className="h-4 w-4" />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={muted ? 0 : Math.round(volume * 100)}
+                onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
+                className="h-1.5 flex-1 accent-blue-600 cursor-pointer"
+                aria-label="Master Volume"
+              />
+              <span className="w-8 text-right tabular-nums text-[11px] font-bold text-slate-600">
+                {muted ? '0%' : `${Math.round(volume * 100)}%`}
+              </span>
+            </div>
+          )}
         </div>
 
+        <button
+          type="button"
+          onClick={onOpenDisclosure}
+          title="Cosmo Hacks 2026 AI & Credits Disclosure"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-blue-600 cursor-pointer"
+        >
+          <Info className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleFullscreen}
+          title="Toggle Fullscreen (F11)"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 cursor-pointer"
+        >
+          {winState.fullscreen ? (
+            <Minimize2 className="h-3.5 w-3.5" />
+          ) : (
+            <Maximize2 className="h-3.5 w-3.5" />
+          )}
+        </button>
+
         {desktop && (
-          <div className="ml-0.5 flex items-center gap-0.5 border-l border-white/12 pl-1.5">
+          <div className="ml-0.5 flex items-center gap-0.5 border-l border-slate-200 pl-2">
             <button
               type="button"
               onClick={() => void desktop.minimize()}
               title="Minimize"
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -222,7 +254,7 @@ export function Navbar({
               type="button"
               onClick={() => void desktop.toggleMaximize()}
               title={winState.maximized ? 'Restore' : 'Maximize'}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
             >
               <Maximize2 className="h-3 w-3" />
             </button>
@@ -230,7 +262,7 @@ export function Navbar({
               type="button"
               onClick={() => void desktop.close()}
               title="Close StudyFort 3D"
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-300 hover:bg-[#DC2626] hover:text-white cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500 hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>

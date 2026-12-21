@@ -4,7 +4,7 @@ import {
   Coins,
   Home,
   RotateCcw,
-  Shield,
+  Shirt,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -18,9 +18,9 @@ interface StudyRecapViewProps {
 }
 
 const GAME_TITLES = {
-  'td-3d': 'Bastion 3D Tower Defense',
-  'skytiles-3d': 'SkyTiles 3D: Quiz Drop',
-  'bossraid-3d': 'Boss Raid 3D: Relic Duel',
+  'td-3d': 'Tower Defense',
+  'skytiles-3d': 'Tile Drop',
+  'bossraid-3d': 'Boss Battle',
 } as const;
 
 export function StudyRecapView({
@@ -33,46 +33,46 @@ export function StudyRecapView({
     session.answered > 0 ? Math.round((session.correct / session.answered) * 100) : 0;
 
   return (
-    <div className="h-[calc(100vh-46px)] overflow-y-auto px-4 py-8 sm:px-6">
+    <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[#F5F7FA] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-4xl pb-8">
-        <div className="hud-card overflow-hidden rounded-3xl">
-          {/* Victory / Defeat Header */}
+        <div className="studio-card overflow-hidden rounded-3xl">
+          {/* Header Banner */}
           <div
-            className={`p-6 sm:p-8 ${
+            className={`p-6 sm:p-8 text-white ${
               session.victory
-                ? 'bg-gradient-to-r from-[#14532D] via-[#1F7A4C] to-[#0F3D29]'
-                : 'bg-gradient-to-r from-[#7F1D1D] via-[#B91C1C] to-[#450A0A]'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600'
+                : 'bg-gradient-to-r from-slate-700 to-slate-800'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="rounded-full bg-black/35 px-3 py-1 font-mono text-xs font-extrabold uppercase tracking-wider text-white/90">
+                <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
                   {GAME_TITLES[session.game]} · {session.deckTitle}
                 </span>
-                <h1 className="mt-2.5 font-display text-3xl font-bold text-white sm:text-4xl">
+                <h1 className="mt-2.5 font-display text-3xl font-bold sm:text-4xl">
                   {session.victory
                     ? session.game === 'skytiles-3d'
                       ? '#1 Crown Champion!'
                       : session.game === 'bossraid-3d'
                         ? `${session.bossName ?? 'Subject Boss'} Defeated!`
-                        : '3D Victory Achieved!'
-                    : 'Run Complete — Great Revision!'}
+                        : 'Victory Achieved!'
+                    : 'Run Complete — Great Study Session!'}
                 </h1>
               </div>
               <Trophy
-                className={`h-14 w-14 ${session.victory ? 'text-[#F5B731]' : 'text-white/40'}`}
+                className={`h-14 w-14 ${session.victory ? 'text-amber-300' : 'text-white/50'}`}
               />
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/30 px-3.5 py-1.5 font-mono text-xs font-extrabold text-[#FFD97D]">
-                <Sparkles className="h-4 w-4 text-[#38BDF8]" />+{session.xpEarned} XP Saved
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-extrabold">
+                <Sparkles className="h-4 w-4 text-amber-200" />+{session.xpEarned} XP
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/30 px-3.5 py-1.5 font-mono text-xs font-extrabold text-[#FFD97D]">
-                <Coins className="h-4 w-4 text-[#F5B731]" />+{session.coinsEarned} Study Coins
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-extrabold">
+                <Coins className="h-4 w-4 text-amber-300" />+{session.coinsEarned} Study Coins
               </span>
               {session.newlyMasteredIds.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400/20 px-3.5 py-1.5 font-mono text-xs font-extrabold text-emerald-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/30 px-3.5 py-1.5 text-xs font-extrabold">
                   <CheckCircle2 className="h-4 w-4" />
                   {session.newlyMasteredIds.length} Weak Spot Cleared!
                 </span>
@@ -80,100 +80,98 @@ export function StudyRecapView({
             </div>
           </div>
 
-          {/* Summary Metrics */}
+          {/* Metrics */}
           <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-400">Score</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-[#FFD97D]">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Score</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
                 {session.score.toLocaleString()}
               </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-400">Accuracy</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-emerald-300">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Accuracy</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-emerald-600">
                 {accuracy}%
               </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-400">Best Streak</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-white">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Best Streak</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
                 {session.maxStreak}×
               </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-400">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-slate-500">
                 {session.game === 'td-3d'
                   ? 'Waves'
                   : session.game === 'skytiles-3d'
                     ? 'Placement'
                     : 'Critical Hits'}
               </div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-sky-300">
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-blue-600">
                 {session.game === 'td-3d'
                   ? `${session.wavesCleared ?? 0}/${session.totalWaves ?? 10}`
                   : session.game === 'skytiles-3d'
                     ? `#${session.placement ?? 1} of 8`
-                    : `${session.critsLanded ?? 0} Crits`}
+                    : `${session.critsLanded ?? 0}`}
               </div>
             </div>
           </div>
 
-          {/* Missed Questions Study Review */}
+          {/* Missed Questions Review */}
           {session.missed.length > 0 && (
-            <div className="border-t border-white/10 px-6 py-5">
-              <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-white">
-                <AlertTriangle className="h-4.5 w-4.5 text-[#EF5B3B]" />
-                Added to Weak-Spot Queue — Review Missed Concepts ({session.missed.length})
+            <div className="border-t border-slate-200 px-6 py-5">
+              <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-slate-900">
+                <AlertTriangle className="h-4.5 w-4.5 text-rose-500" />
+                Added to Weak-Spot Queue ({session.missed.length})
               </h2>
               <div className="space-y-2.5">
                 {session.missed.map((q, idx) => (
                   <div
                     key={`${q.id}-${idx}`}
-                    className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-xs"
+                    className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
                   >
-                    <div className="mb-1 flex items-center gap-2">
-                      <span className="rounded bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-                        {q.topic}
-                      </span>
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                      {q.topic}
+                    </span>
+                    <div className="mt-1 font-bold text-slate-900">{q.question}</div>
+                    <div className="mt-1 font-bold text-emerald-700">
+                      Correct: {q.options[q.answerIndex]}
                     </div>
-                    <div className="font-bold text-white">{q.question}</div>
-                    <div className="mt-1 font-semibold text-emerald-300">
-                      Correct Answer: {q.options[q.answerIndex]}
-                    </div>
-                    <p className="mt-0.5 text-slate-300">{q.explanation}</p>
+                    <p className="mt-0.5 text-slate-600">{q.explanation}</p>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0B1419]/70 px-6 py-4">
+          {/* Footer Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
             <button
               type="button"
               onClick={onBackHub}
-              className="btn-game inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/15 cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 border-b-4 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               <Home className="h-4 w-4" />
-              3D Kingdom Hub
+              Back to Play
             </button>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={onOpenVault}
-                className="btn-game inline-flex items-center gap-1.5 rounded-xl border border-[#F5B731]/50 bg-[#F5B731]/18 px-4 py-2.5 text-xs font-extrabold text-[#FFD97D] cursor-pointer"
+                className="btn-tactile btn-primary-gold inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 font-display text-xs font-bold cursor-pointer"
               >
-                <Shield className="h-4 w-4" />
-                Spend Coins in 3D Vault
+                <Shirt className="h-4 w-4" />
+                Hero Skins
               </button>
               <button
                 type="button"
                 onClick={onPlayAgain}
-                className="btn-game inline-flex items-center gap-1.5 rounded-xl bg-[#22C55E] px-5 py-2.5 font-display text-xs font-bold text-[#072011] shadow-[0_3px_0_#15803D] cursor-pointer"
+                className="btn-tactile btn-primary-blue inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-xs font-bold cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
-                Play Again (Fresh Random Deck)
+                Play Again
               </button>
             </div>
           </div>

@@ -5,9 +5,12 @@ import type {
   AppView,
   GameModeId,
   GameSessionResult,
+  GradeId,
   HeroSkinId,
   PlayerProgress,
+  SubjectId,
 } from './types';
+import { gradeToTier } from './config/subjects';
 import { BUILT_IN_QUESTIONS, resolveActivePool } from './data';
 import {
   createDefaultProgress,
@@ -21,6 +24,7 @@ import {
 } from './utils/storage';
 import { sfx } from './utils/audio';
 import { Navbar } from './components/Navbar';
+import { HomeView } from './components/HomeView';
 import { HubView } from './components/HubView';
 import { VaultView } from './components/VaultView';
 import { ProgressView } from './components/ProgressView';
@@ -33,23 +37,25 @@ export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => {
     const loaded = loadProgress();
     sfx.setMuted(loaded.muted);
+    sfx.setVolume(loaded.volume);
     return loaded;
   });
   const [desktopSavePath, setDesktopSavePath] = useState<string | undefined>(undefined);
   const progressRef = useRef<PlayerProgress>(progress);
   progressRef.current = progress;
 
+  // Start cleanly on the 3-step Play screen (Home tab is 1 click away!)
   const [view, setView] = useState<AppView>('hub');
   const [selection, setSelection] = useState<ActiveSelection>({
     subject: 'math',
-    yearTier: 'y10-11',
+    grade: 9,
+    yearTier: 'y7-9',
     weakSpotOnly: false,
   });
   const [runSeed, setRunSeed] = useState(1);
   const [lastSession, setLastSession] = useState<GameSessionResult | null>(null);
   const [showDisclosure, setShowDisclosure] = useState(false);
 
-  // Hydrate native Electron userData/studyfort-save.json on launch (migrates studyfort_save_v4 seamlessly)
   useEffect(() => {
     let active = true;
     void hydrateDesktopProgress(progressRef.current).then(({ progress: hydrated, savePath }) => {
@@ -57,6 +63,7 @@ export default function App() {
       progressRef.current = hydrated;
       setProgress(hydrated);
       sfx.setMuted(hydrated.muted);
+      sfx.setVolume(hydrated.volume);
       if (savePath) setDesktopSavePath(savePath);
     });
     return () => {
@@ -67,6 +74,7 @@ export default function App() {
   useEffect(() => {
     saveProgress(progress);
     sfx.setMuted(progress.muted);
+    sfx.setVolume(progress.volume);
   }, [progress]);
 
   const handleAnswerRecorded = useCallback(
@@ -95,9 +103,24 @@ export default function App() {
     setView('recap');
   }, []);
 
-  const handleLaunchGame = (mode: GameModeId, weakSpotOnly = false) => {
+  const handleLaunchGame = (
+    mode: GameModeId,
+    weakSpotOnly = false,
+    override?: { subject: SubjectId; grade: GradeId }
+  ) => {
     sfx.click();
-    setSelection((prev) => ({ ...prev, weakSpotOnly }));
+    const targetSubj = override?.subject ?? selection.subject;
+    const targetGrade = override?.grade ?? selection.grade;
+    setSelection({
+      subject: targetSubj,
+      grade: targetGrade,
+      yearTier: gradeToTier(targetGrade),
+      weakSpotOnly,
+    });
+    setProgress((prev) => ({
+      ...prev,
+      lastPlayed: { subject: targetSubj, grade: targetGrade, game: mode },
+    }));
     setRunSeed((n) => n + 1);
     setView(mode);
   };
@@ -120,10 +143,19 @@ export default function App() {
     setProgress((prev) => ({ ...prev, muted: !prev.muted }));
   };
 
+  const handleChangeVolume = (vol: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      volume: vol,
+      muted: vol <= 0.005 ? true : false,
+    }));
+  };
+
   const handleResetProgress = () => {
     const fresh: PlayerProgress = {
       ...createDefaultProgress(),
       muted: progressRef.current.muted,
+      volume: progressRef.current.volume,
     };
     progressRef.current = fresh;
     saveProgress(fresh);
@@ -132,26 +164,27 @@ export default function App() {
 
   const activeResolved = resolveActivePool(
     selection.subject,
-    selection.yearTier,
+    selection.grade,
     selection.weakSpotOnly,
     progress
   );
   const weakSpotCount = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress).length;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0C1418] text-[#F4F7F5]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#F5F7FA] text-[#0F172A]">
       <Navbar
         view={view}
-        xp={progress.xp}
         coins={progress.coins}
         dailyStreak={progress.dailyStreak}
         muted={progress.muted}
+        volume={progress.volume}
         weakSpotCount={weakSpotCount}
         onNavigate={(next) => {
           sfx.click();
           setView(next);
         }}
         onToggleMute={handleToggleMute}
+        onChangeVolume={handleChangeVolume}
         onOpenDisclosure={() => {
           sfx.click();
           setShowDisclosure(true);
@@ -159,21 +192,46 @@ export default function App() {
       />
 
       <main className="flex-1 overflow-hidden">
+        {view === 'home' && (
+          <HomeView
+            progress={progress}
+            onGoPlay={() => {
+              sfx.click();
+              setView('hub');
+            }}
+            onContinuePlaying={(subject, grade, game) =>
+              handleLaunchGame(game, false, { subject, grade })
+            }
+            onOpenSkins={() => {
+              sfx.click();
+              setView('vault');
+            }}
+            onDrillWeakSpots={() => handleLaunchGame('bossraid-3d', true)}
+          />
+        )}
+
         {view === 'hub' && (
           <HubView
             subject={selection.subject}
-            yearTier={selection.yearTier}
+            grade={selection.grade}
             progress={progress}
-            onSelectSubject={(subject) =>
-              setSelection((p) => ({ ...p, subject, weakSpotOnly: false }))
-            }
-            onSelectYearTier={(yearTier) =>
-              setSelection((p) => ({ ...p, yearTier, weakSpotOnly: false }))
-            }
-            onLaunchGame={handleLaunchGame}
-            onOpenVault={() => {
+            onSelectSubject={(subject) => {
               sfx.click();
-              setView('vault');
+              setSelection((p) => ({ ...p, subject, weakSpotOnly: false }));
+            }}
+            onSelectGrade={(grade: GradeId) => {
+              sfx.click();
+              setSelection((p) => ({
+                ...p,
+                grade,
+                yearTier: gradeToTier(grade),
+                weakSpotOnly: false,
+              }));
+            }}
+            onLaunchGame={(mode, weakOnly) => handleLaunchGame(mode, weakOnly)}
+            onOpenDisclosure={() => {
+              sfx.click();
+              setShowDisclosure(true);
             }}
           />
         )}
@@ -182,7 +240,7 @@ export default function App() {
           <Td3DView
             key={`td-${runSeed}`}
             subject={selection.subject}
-            yearTier={selection.yearTier}
+            grade={selection.grade}
             deckTitle={activeResolved.title}
             weakSpotOnly={selection.weakSpotOnly}
             pool={activeResolved.pool}
@@ -197,7 +255,7 @@ export default function App() {
           <SkyTiles3DView
             key={`sky-${runSeed}`}
             subject={selection.subject}
-            yearTier={selection.yearTier}
+            grade={selection.grade}
             deckTitle={activeResolved.title}
             weakSpotOnly={selection.weakSpotOnly}
             pool={activeResolved.pool}
@@ -212,7 +270,7 @@ export default function App() {
           <BossRaid3DView
             key={`raid-${runSeed}`}
             subject={selection.subject}
-            yearTier={selection.yearTier}
+            grade={selection.grade}
             deckTitle={activeResolved.title}
             weakSpotOnly={selection.weakSpotOnly}
             pool={activeResolved.pool}
@@ -255,48 +313,47 @@ export default function App() {
       </main>
 
       {showDisclosure && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="animate-pop w-full max-w-lg rounded-3xl border-2 border-white/15 bg-[#0F1B22] p-6 text-slate-200 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="animate-pop w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 text-slate-700 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">
-                Cosmo Hacks 2026 — AI Tools & Credits Disclosure
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                Cosmo Hacks 2026 — AI Tools &amp; Credits Disclosure
               </h2>
               <button
                 type="button"
                 onClick={() => setShowDisclosure(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 cursor-pointer"
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                 aria-label="Close disclosure"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-300">
+            <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-600">
               <p>
-                <strong className="text-white">Division & Theme:</strong> Cosmo Hacks 2026 — Middle
-                &amp; High School Division · <em>Tech for Student &amp; Community Life</em>.
+                <strong className="text-slate-900">Division &amp; Theme:</strong> Cosmo Hacks 2026 —
+                Middle &amp; High School Division · <em>Tech for Student &amp; Community Life</em>.
               </p>
               <p>
-                <strong className="text-white">Runtime AI:</strong> None. StudyFort 3D Desktop runs
-                100% offline inside Electron + Three.js WebGL with zero external servers, logins, or
-                runtime AI API keys.
+                <strong className="text-slate-900">Runtime AI:</strong> None. StudyFort 3D Desktop
+                runs 100% offline inside Electron + Three.js WebGL with zero external servers,
+                logins, or paid AI API keys.
               </p>
               <p>
-                <strong className="text-white">3D Asset Pipeline:</strong> Stylized low-poly
-                architecture and props were crafted with <code>sculta</code>, and rigged/animated
-                characters (Hero, TD enemies, Winged Dragon Boss, Subject Bosses) were built with{' '}
+                <strong className="text-slate-900">3D Asset Pipeline:</strong> All 21 stylized 3D
+                models were sculpted in <code>sculta</code> and multi-joint rigged &amp; animated in{' '}
                 <code>bonedry</code> into local <code>.glb</code> bundles.
               </p>
               <p>
-                <strong className="text-white">Development Assistance:</strong> AI coding tools
+                <strong className="text-slate-900">Development Assistance:</strong> AI coding tools
                 (Google Antigravity / Gemini) assisted during the official build period with
                 Electron packaging, Three.js 3D engines, UI engineering, and drafting original
-                Cambridge practice items. Direction, architecture, testing, and final review were
+                Cambridge practice items. Direction, product design, testing, and final review were
                 led by the student participant.
               </p>
               <p>
-                <strong className="text-white">Curriculum Disclaimer:</strong> Independent practice
-                questions aligned with Cambridge Pathway syllabuses (Years 7–13); not affiliated
-                with Cambridge Assessment International Education.
+                <strong className="text-slate-900">Curriculum Disclaimer:</strong> Independent
+                practice questions aligned with Cambridge Pathway syllabuses (Years 7–13); not
+                affiliated with Cambridge Assessment International Education.
               </p>
             </div>
           </div>

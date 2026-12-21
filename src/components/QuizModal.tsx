@@ -17,7 +17,7 @@ const KEYS = ['A', 'B', 'C', 'D'] as const;
 export function QuizModal({
   question,
   streak,
-  title = 'Cambridge Knowledge Forge',
+  title = 'Cambridge Quiz',
   rewardPreview,
   onAnswered,
   onContinue,
@@ -58,17 +58,17 @@ export function QuizModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="animate-pop fantasy-plaque w-full max-w-2xl overflow-hidden rounded-3xl">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D7A647]/35 bg-[#162C36] px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="animate-pop w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        {/* Clean Light Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display text-sm font-bold text-[#F5B731]">{title}</span>
-            <span className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300">
+            <span className="font-display text-sm font-bold text-slate-900">{title}</span>
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
               {question.source.topic}
             </span>
             {question.isWeakSpot && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-[#EF5B3B]/25 px-2 py-0.5 text-[11px] font-bold text-[#FFB09E]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
                 <AlertTriangle className="h-3 w-3" />
                 Weak Spot
               </span>
@@ -77,19 +77,19 @@ export function QuizModal({
 
           <div className="flex items-center gap-2">
             {streak > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-2 py-0.5 text-xs font-extrabold text-[#FFD97D]">
-                <Flame className="h-3.5 w-3.5 text-[#F5B731]" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-extrabold text-orange-700">
+                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
                 {streak}×
               </span>
             )}
-            <span className="rounded-lg bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-emerald-300">
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
               {rewardPreview}
             </span>
             {onCancel && selected === null && (
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
                 aria-label="Close quiz"
               >
                 <X className="h-4 w-4" />
@@ -99,34 +99,33 @@ export function QuizModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 sm:p-6">
-          <h2 className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
+        <div className="p-6">
+          <h2 className="font-display text-xl font-bold leading-snug text-slate-900">
             {question.source.question}
           </h2>
 
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {question.options.map((opt, idx) => {
               let cls =
-                'border-white/12 bg-white/5 text-slate-100 hover:border-[#F5B731]/70 hover:bg-[#F5B731]/12';
+                'border-slate-200 border-b-4 bg-white text-slate-800 hover:border-blue-400 hover:bg-blue-50/40';
               if (selected !== null) {
                 if (idx === question.correctIndex) {
-                  cls = 'border-emerald-400 bg-emerald-500/25 text-white';
+                  cls = 'border-emerald-500 border-b-4 bg-emerald-50 text-emerald-950';
                 } else if (idx === selected) {
-                  cls = 'border-[#EF5B3B] bg-[#EF5B3B]/25 text-white';
+                  cls = 'border-rose-400 border-b-4 bg-rose-50 text-rose-950';
                 } else {
-                  cls = 'border-white/8 bg-white/3 text-slate-500';
+                  cls = 'border-slate-100 bg-slate-50 text-slate-400';
                 }
               }
-
               return (
                 <button
                   key={idx}
                   type="button"
                   disabled={selected !== null}
                   onClick={() => choose(idx)}
-                  className={`flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`btn-tactile flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
                 >
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-black/35 font-mono text-xs font-extrabold text-[#F5B731]">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700">
                     {KEYS[idx]}
                   </span>
                   <span className="text-sm font-semibold leading-snug">{opt}</span>
@@ -137,37 +136,38 @@ export function QuizModal({
 
           {selected !== null && (
             <div
-              className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
+              className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
                 isCorrect
-                  ? 'border-emerald-400/40 bg-emerald-500/15'
-                  : 'border-[#EF5B3B]/45 bg-[#EF5B3B]/15'
+                  ? 'border-emerald-200 bg-emerald-50'
+                  : 'border-rose-200 bg-rose-50'
               }`}
             >
               <div className="flex-1">
-                <div className="flex items-center gap-2 font-display text-sm font-bold text-white">
+                <div className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">
                   {isCorrect ? (
                     <>
-                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600" />
                       Correct! {rewardLabel}
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-4.5 w-4.5 text-[#FF8A70]" />
-                      Not quite — {rewardLabel || 'Saved to Weak Spots'}
+                      <XCircle className="h-4.5 w-4.5 text-rose-600" />
+                      Not quite — {rewardLabel}
                     </>
                   )}
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                <p className="mt-1 text-xs leading-relaxed text-slate-700">
                   {question.source.explanation}
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={onContinue}
-                className="btn-game inline-flex items-center gap-1.5 rounded-xl bg-[#F5B731] px-4 py-2.5 font-display text-xs font-bold text-[#1A1204] shadow-[0_3px_0_#9A5F0C] cursor-pointer"
+                className="btn-tactile btn-primary-blue inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-xs font-bold cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Back to 3D Action →
+                Continue
               </button>
             </div>
           )}

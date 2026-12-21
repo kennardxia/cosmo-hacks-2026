@@ -16,7 +16,7 @@ function createWindow(): void {
     minHeight: 680,
     frame: false,
     title: 'StudyFort 3D — Cambridge 3D Desktop Studio',
-    backgroundColor: '#0C1418',
+    backgroundColor: '#F5F7FA',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
