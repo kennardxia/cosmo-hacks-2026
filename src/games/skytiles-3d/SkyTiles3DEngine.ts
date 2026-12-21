@@ -175,8 +175,9 @@ export class SkyTiles3DEngine {
   // Game Loop State
   private round = 1;
   private phase: 'choose' | 'drop' | 'ended' = 'choose';
-  private maxTime = 10;
-  private timeLeft = 10;
+  private baseRoundTime = 11;
+  private maxTime = 11;
+  private timeLeft = 11;
   private dropTimer = 0;
   private score = 0;
   private streak = 0;
@@ -211,9 +212,13 @@ export class SkyTiles3DEngine {
       roundsSurvived: number;
       placement: number;
       coinsWon: number;
-    }) => void
+    }) => void,
+    baseRoundSeconds = 11
   ) {
     this.canvas = canvas;
+    this.baseRoundTime = Math.max(5.5, baseRoundSeconds);
+    this.maxTime = this.baseRoundTime;
+    this.timeLeft = this.baseRoundTime;
     this.getNextQuestion = getNextQuestion;
     this.onRoundResolved = onRoundResolved;
     this.onSnap = onSnap;
@@ -696,7 +701,7 @@ export class SkyTiles3DEngine {
 
     this.round += 1;
     this.phase = 'choose';
-    this.maxTime = Math.max(6.8, 10.0 - (this.round - 1) * 0.42);
+    this.maxTime = Math.max(4.8, this.baseRoundTime - (this.round - 1) * 0.42);
     this.timeLeft = this.maxTime;
     this.eliminatedHintIdx = null;
     this.banner = null;

@@ -10,8 +10,15 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
-import { GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
+import type {
+  DifficultyTierId,
+  GameSessionResult,
+  GradeId,
+  PlayerProgress,
+  Question,
+  SubjectId,
+} from '../../types';
+import { DIFFICULTY_MAP, GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { CrestShieldIcon, DashSkillSvg, FrostTowerSvg } from '../../components/GameIcons';
 import {
@@ -25,6 +32,7 @@ import {
 interface SkyTiles3DViewProps {
   subject: SubjectId;
   grade: GradeId;
+  difficulty: DifficultyTierId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -43,6 +51,7 @@ interface SkyTiles3DViewProps {
 export function SkyTiles3DView({
   subject,
   grade,
+  difficulty,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -59,6 +68,7 @@ export function SkyTiles3DView({
 
   const [snap, setSnap] = useState<SkyTilesHudSnap | null>(null);
   const gradeMeta = GRADE_MAP[grade];
+  const diffMeta = DIFFICULTY_MAP[difficulty];
   const subj = SUBJECT_MAP[subject];
 
   const statsRef = useRef({
@@ -107,12 +117,17 @@ export function SkyTiles3DView({
         subject,
         yearTier: gradeMeta.tier,
         grade,
+        difficulty,
         deckTitle,
         weakSpotOnly,
         victory: summary.victory,
         score: summary.score,
-        xpEarned: summary.roundsSurvived * 28 + (summary.victory ? 160 : 25),
-        coinsEarned: summary.coinsWon + (summary.victory ? 45 : 10),
+        xpEarned: Math.round(
+          (summary.roundsSurvived * 28 + (summary.victory ? 160 : 25)) * diffMeta.xpMultiplier
+        ),
+        coinsEarned: Math.round(
+          (summary.coinsWon + (summary.victory ? 45 : 10)) * diffMeta.coinMultiplier
+        ),
         roundsSurvived: summary.roundsSurvived,
         totalRounds: SKYTILES_TOTAL_ROUNDS,
         placement: summary.placement,
@@ -136,7 +151,8 @@ export function SkyTiles3DView({
       () => deckRef.current.next(progressRef.current, weakSpotOnly),
       handleRoundResolved,
       setSnap,
-      handleFinish
+      handleFinish,
+      diffMeta.skyTilesSeconds
     );
     engineRef.current = engine;
     engine.start();

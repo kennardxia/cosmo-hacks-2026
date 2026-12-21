@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import {
   BarChart3,
+  BookOpenCheck,
   Castle,
   CheckCircle2,
   Coins,
   Flame,
+  FlaskConical,
+  Gamepad2,
   Home,
   Info,
   Maximize2,
   Minimize2,
   Minus,
   Moon,
-  Play,
-  Shirt,
   Sun,
   Volume1,
   Volume2,
@@ -20,6 +21,8 @@ import {
   X,
 } from 'lucide-react';
 import type { AppView, ThemeMode } from '../types';
+
+export type MainTabId = 'home' | 'quiz' | 'games' | 'experiment' | 'progress';
 
 interface NavbarProps {
   view: AppView;
@@ -29,7 +32,7 @@ interface NavbarProps {
   volume: number;
   theme: ThemeMode;
   weakSpotCount: number;
-  onNavigate: (view: 'home' | 'hub' | 'vault' | 'progress') => void;
+  onNavigate: (view: MainTabId) => void;
   onToggleMute: () => void;
   onChangeVolume: (vol: number) => void;
   onChangeTheme: (theme: ThemeMode) => void;
@@ -50,7 +53,20 @@ export function Navbar({
   onChangeTheme,
   onOpenDisclosure,
 }: NavbarProps) {
-  const inGame = view === 'td-3d' || view === 'skytiles-3d' || view === 'bossraid-3d';
+  const inQuizRun =
+    view === 'quiz' ||
+    view === 'quick-quiz' ||
+    view === 'td-3d' ||
+    view === 'skytiles-3d' ||
+    view === 'bossraid-3d' ||
+    view === 'recap';
+  const inStandaloneGame =
+    view === 'games' ||
+    view === 'chess' ||
+    view === 'wordle' ||
+    view === 'vault-defuse' ||
+    view === 'laser-golf';
+
   const desktop = typeof window !== 'undefined' ? window.studyfortDesktop : undefined;
   const [winState, setWinState] = useState({ maximized: false, fullscreen: false });
   const [showVol, setShowVol] = useState(false);
@@ -72,69 +88,48 @@ export function Navbar({
   };
 
   const tabs: {
-    id: 'home' | 'hub' | 'vault' | 'progress';
+    id: MainTabId;
     label: string;
     icon: typeof Home;
     active: boolean;
-    activeClass: string;
   }[] = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: Home,
-      active: view === 'home',
-      activeClass: 'bg-blue-600 text-white shadow-sm',
-    },
-    {
-      id: 'hub',
-      label: 'Play',
-      icon: Play,
-      active: view === 'hub' || inGame || view === 'recap',
-      activeClass: 'bg-blue-600 text-white shadow-sm',
-    },
-    {
-      id: 'vault',
-      label: 'Skins',
-      icon: Shirt,
-      active: view === 'vault',
-      activeClass: 'bg-amber-400 text-slate-900 shadow-sm',
-    },
-    {
-      id: 'progress',
-      label: 'Progress',
-      icon: BarChart3,
-      active: view === 'progress',
-      activeClass: 'bg-blue-600 text-white shadow-sm',
-    },
+    { id: 'home', label: 'Home', icon: Home, active: view === 'home' },
+    { id: 'quiz', label: 'Quiz', icon: BookOpenCheck, active: inQuizRun },
+    { id: 'games', label: 'Games', icon: Gamepad2, active: inStandaloneGame },
+    { id: 'experiment', label: 'Experiment', icon: FlaskConical, active: view === 'experiment' },
+    { id: 'progress', label: 'Progress', icon: BarChart3, active: view === 'progress' },
   ];
 
   const VolIcon = muted || volume <= 0.01 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
   return (
-    <header className="desktop-drag sticky top-0 z-40 flex h-[54px] shrink-0 items-center justify-between gap-2.5 border-b border-[var(--sf-border)] bg-[var(--sf-surface)] px-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+    <header className="desktop-drag sticky top-0 z-40 flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-[var(--sf-border)] bg-[var(--sf-surface)] px-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
       {/* Left: Brand */}
-      <div className="desktop-no-drag flex items-center gap-2.5">
+      <div className="desktop-no-drag flex items-center gap-2">
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="flex items-center gap-2.5 text-left transition hover:opacity-90 cursor-pointer"
+          className="flex items-center gap-2 text-left transition hover:opacity-90 cursor-pointer"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
-            <Castle className="h-5 w-5" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+            <Castle className="h-4.5 w-4.5" />
           </div>
           <div className="leading-tight">
-            <div className="font-display text-base font-bold tracking-tight text-[var(--sf-text)]">
+            <div className="font-display text-[15px] font-bold tracking-tight text-[var(--sf-text)]">
               StudyFort <span className="text-blue-500">3D</span>
             </div>
-            <div className="text-[10.5px] font-semibold text-[var(--sf-muted)]">
+            <div className="hidden text-[10px] font-semibold text-[var(--sf-muted)] sm:block">
               {desktop ? 'Desktop v2.0' : 'Offline 3D Studio'}
             </div>
           </div>
         </button>
       </div>
 
-      {/* Center: 4 Clean Tabs */}
-      <nav className="desktop-no-drag flex items-center gap-1 rounded-full border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-1">
+      {/* Center: Clean 5-Tab Bar (Home, Quiz, Games, Experiment, Progress) */}
+      <nav
+        className="desktop-no-drag flex items-center gap-0.5 rounded-full border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-1"
+        aria-label="Primary Navigation"
+      >
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
@@ -142,13 +137,13 @@ export function Navbar({
               key={tab.id}
               type="button"
               onClick={() => onNavigate(tab.id)}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 tab.active
-                  ? tab.activeClass
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-[var(--sf-muted)] hover:bg-[var(--sf-surface)] hover:text-[var(--sf-text)]'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${tab.id === 'hub' && tab.active ? 'fill-current' : ''}`} />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
               <span>{tab.label}</span>
               {tab.id === 'progress' && weakSpotCount > 0 && (
                 <span
@@ -166,7 +161,10 @@ export function Navbar({
 
       {/* Right: Coins + Streak + Light/Dark Switcher + Volume + Info + Fullscreen + Native Window Controls */}
       <div className="desktop-no-drag flex items-center gap-1.5">
-        <div className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/12 px-2.5 py-1 tabular-nums text-xs font-extrabold text-amber-700 dark:text-amber-300">
+        <div
+          className="flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/12 px-2.5 py-1 tabular-nums text-xs font-extrabold text-amber-700 dark:text-amber-300"
+          title="Study Coins"
+        >
           <Coins className="h-3.5 w-3.5 text-amber-500" />
           <span>{coins}</span>
         </div>
@@ -179,7 +177,7 @@ export function Navbar({
           <span>{Math.max(1, dailyStreak)}d</span>
         </div>
 
-        {/* Sleek Segmented Light | Dark Theme Switcher (Matches Reference Image 4!) */}
+        {/* Light | Dark Theme Switcher */}
         <div
           className="flex items-center rounded-full border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-0.5 text-[11px] font-bold"
           role="group"
@@ -188,7 +186,7 @@ export function Navbar({
           <button
             type="button"
             onClick={() => onChangeTheme('light')}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition cursor-pointer ${
               theme === 'light'
                 ? 'bg-[var(--sf-surface)] text-slate-900 shadow-sm'
                 : 'text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
@@ -196,20 +194,20 @@ export function Navbar({
             title="Switch to Tactile Warm Light Mode"
           >
             <Sun className="h-3.5 w-3.5 text-amber-500" />
-            <span className="hidden sm:inline">Light</span>
+            <span className="hidden lg:inline">Light</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeTheme('dark')}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition cursor-pointer ${
               theme === 'dark'
                 ? 'bg-[#2D3542] text-white shadow-sm'
                 : 'text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
             }`}
-            title="Switch to Obsidian Studio Dark Mode"
+            title="Switch to Obsidian Charcoal Dark Mode"
           >
             <Moon className="h-3.5 w-3.5 text-sky-400" />
-            <span className="hidden sm:inline">Dark</span>
+            <span className="hidden lg:inline">Dark</span>
           </button>
         </div>
 
@@ -218,7 +216,7 @@ export function Navbar({
           title="100% Offline Desktop App — Zero Login or Paid AI APIs"
         >
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-          <span>Offline 3D</span>
+          <span>Offline Mode</span>
         </div>
 
         {/* Master Volume Slider + Mute Popover */}
@@ -261,7 +259,7 @@ export function Navbar({
         <button
           type="button"
           onClick={onOpenDisclosure}
-          title="Cosmo Hacks 2026 AI & Credits Disclosure"
+          title="Cosmo Hacks 2026 AI, Stockfish GPLv3 & Credits Disclosure"
           className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--sf-border)] bg-[var(--sf-surface)] text-[var(--sf-muted)] hover:bg-[var(--sf-surface-2)] hover:text-blue-500 cursor-pointer"
         >
           <Info className="h-4 w-4" />
@@ -281,7 +279,7 @@ export function Navbar({
         </button>
 
         {desktop && (
-          <div className="ml-0.5 flex items-center gap-0.5 border-l border-[var(--sf-border)] pl-2">
+          <div className="ml-0.5 flex items-center gap-0.5 border-l border-[var(--sf-border)] pl-1.5">
             <button
               type="button"
               onClick={() => void desktop.minimize()}

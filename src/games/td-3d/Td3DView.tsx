@@ -17,8 +17,15 @@ import {
   Skull,
   Trash2,
 } from 'lucide-react';
-import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
-import { GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
+import type {
+  DifficultyTierId,
+  GameSessionResult,
+  GradeId,
+  PlayerProgress,
+  Question,
+  SubjectId,
+} from '../../types';
+import { DIFFICULTY_MAP, GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
 import { QuizModal } from '../../components/QuizModal';
@@ -43,6 +50,7 @@ import { Td3DEngine, type FloatingTextEvent, type Td3DSnapshot } from './Td3DEng
 interface Td3DViewProps {
   subject: SubjectId;
   grade: GradeId;
+  difficulty: DifficultyTierId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -93,6 +101,7 @@ function renderTowerArt(kind: TowerKind) {
 export function Td3DView({
   subject,
   grade,
+  difficulty,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -131,6 +140,7 @@ export function Td3DView({
   }, []);
 
   const gradeMeta = GRADE_MAP[grade];
+  const diffMeta = DIFFICULTY_MAP[difficulty];
 
   const handleEngineEnd = useCallback(
     (finalSnap: Td3DSnapshot) => {
@@ -144,12 +154,15 @@ export function Td3DView({
         subject,
         yearTier: gradeMeta.tier,
         grade,
+        difficulty,
         deckTitle,
         weakSpotOnly,
         victory: finalSnap.victory,
         score: finalSnap.score,
-        xpEarned: wavesCleared * 25 + (finalSnap.victory ? 160 : 30),
-        coinsEarned: wavesCleared * 12 + (finalSnap.victory ? 90 : 20),
+        xpEarned: Math.round((wavesCleared * 25 + (finalSnap.victory ? 160 : 30)) * diffMeta.xpMultiplier),
+        coinsEarned: Math.round(
+          (wavesCleared * 12 + (finalSnap.victory ? 90 : 20)) * diffMeta.coinMultiplier
+        ),
         wavesCleared,
         totalWaves: finalSnap.totalWaves,
         mapName: finalSnap.biomeName,
@@ -571,8 +584,9 @@ export function Td3DView({
         <QuizModal
           question={activeQuiz}
           streak={streak}
-          title="Tower Defense Quiz"
+          title={`Tower Defense Quiz · ${diffMeta.label}`}
           rewardPreview={`+${nextGoldPreview}g Gold`}
+          difficulty={difficulty}
           onAnswered={handleQuizAnswered}
           onContinue={closeQuiz}
           onCancel={closeQuiz}

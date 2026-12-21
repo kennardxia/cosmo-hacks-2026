@@ -31,6 +31,7 @@ import {
 interface VaultViewProps {
   progress: PlayerProgress;
   onUnlockOrEquip: (skinId: HeroSkinId) => { unlockedNow: boolean; error?: string };
+  embedded?: boolean;
 }
 
 type GalleryItem = {
@@ -54,6 +55,9 @@ const MODEL_GALLERY: GalleryItem[] = [
   { id: 'tower_ice', name: 'Frost Obelisk', tool: 'Sculta 3D', desc: 'Hexagonal glacier altar & orbiting cryo rings.', model: 'tower_ice', isAnimated: false, targetHeight: 2.4 },
   { id: 'tower_cannon', name: 'Cannon Bastion', tool: 'Sculta 3D', desc: 'Fortified drum, iron collar & siege mortar.', model: 'tower_cannon', isAnimated: false, targetHeight: 2.25 },
   { id: 'tower_lightning', name: 'Storm Spire', tool: 'Sculta 3D', desc: 'Obsidian spire with copper induction coils & plasma orb.', model: 'tower_lightning', isAnimated: false, targetHeight: 2.4 },
+  { id: 'vault_briefcase', name: 'Cyber Briefcase', tool: 'Sculta 3D', desc: 'Hinged metallic CS defusal case with recessed module bays.', model: 'vault_briefcase', isAnimated: false, targetHeight: 1.85 },
+  { id: 'golf_cannon', name: 'Optics Cannon', tool: 'Sculta 3D', desc: 'Involute brass gear turret & focused laser optics lens.', model: 'golf_cannon', isAnimated: false, targetHeight: 2.1 },
+  { id: 'alchemy_desk', name: 'Alchemy Desk', tool: 'Sculta 3D', desc: 'Oak workbench with cast-iron cauldron, glowing flasks & tome.', model: 'alchemy_desk', isAnimated: false, targetHeight: 2.1 },
 ];
 
 const HERO_ANIM_BUTTONS: { id: 'idle' | 'run' | 'jump' | 'attack'; label: string; icon: typeof Play }[] = [
@@ -63,7 +67,7 @@ const HERO_ANIM_BUTTONS: { id: 'idle' | 'run' | 'jump' | 'attack'; label: string
   { id: 'attack', label: 'Attack', icon: Swords },
 ];
 
-export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
+export function VaultView({ progress, onUnlockOrEquip, embedded = false }: VaultViewProps) {
   const [tab, setTab] = useState<'heroes' | 'gallery'>('heroes');
   const [previewSkin, setPreviewSkin] = useState<HeroSkinId>(progress.equippedSkin);
   const [previewGalleryId, setPreviewGalleryId] = useState<string>(MODEL_GALLERY[0].id);
@@ -271,7 +275,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
   };
 
   return (
-    <div className="h-[calc(100vh-54px)] w-full overflow-hidden bg-[#F5F7FA] p-5">
+    <div className={`${embedded ? 'h-full' : 'h-[calc(100vh-54px)]'} w-full overflow-hidden bg-[var(--sf-bg)] p-4 sm:p-5`}>
       <div className="mx-auto grid h-full max-w-[1440px] grid-cols-1 gap-5 lg:grid-cols-12">
         {/* LEFT: SUNLIT 3D TURNTABLE STAGE (Matches Reference Image 2!) */}
         <div className="studio-card relative flex min-h-[380px] flex-col overflow-hidden rounded-3xl lg:col-span-8">

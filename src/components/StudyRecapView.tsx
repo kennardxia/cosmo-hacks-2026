@@ -8,7 +8,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { GameSessionResult } from '../types';
+import type { GameSessionResult, SessionActivityId } from '../types';
 
 interface StudyRecapViewProps {
   session: GameSessionResult;
@@ -17,12 +17,18 @@ interface StudyRecapViewProps {
   onBackHub: () => void;
 }
 
-const GAME_TITLES = {
+const GAME_TITLES: Record<SessionActivityId, string> = {
   'td-3d': 'Tower Defense',
   'skytiles-3d': 'Tile Drop',
   'bossraid-3d': 'Boss Battle',
+  'quick-quiz': 'Quick Quiz Drill',
   'weak-drill': 'Weakness Drill',
-} as const;
+  chess: 'Offline Stockfish Chess',
+  wordle: 'Wordle Vocabulary',
+  'vault-defuse': 'Vault Defuse 3D',
+  'laser-golf': 'Laser Golf 3D',
+  alchemy: 'Science Alchemy Lab',
+};
 
 export function StudyRecapView({
   session,
@@ -34,7 +40,7 @@ export function StudyRecapView({
     session.answered > 0 ? Math.round((session.correct / session.answered) * 100) : 0;
 
   return (
-    <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[#F5F7FA] px-4 py-8 sm:px-6">
+    <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[var(--sf-bg)] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-4xl pb-8">
         <div className="studio-card overflow-hidden rounded-3xl">
           {/* Header Banner */}
@@ -83,46 +89,50 @@ export function StudyRecapView({
 
           {/* Metrics */}
           <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-500">Score</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
+            <div className="rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-[var(--sf-muted)]">Score</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[var(--sf-text)]">
                 {session.score.toLocaleString()}
               </div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-500">Accuracy</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-emerald-600">
+            <div className="rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-[var(--sf-muted)]">Accuracy</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-emerald-500">
                 {accuracy}%
               </div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-500">Best Streak</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
+            <div className="rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-[var(--sf-muted)]">Best Streak</div>
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[var(--sf-text)]">
                 {session.maxStreak}×
               </div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-              <div className="text-[11px] font-bold uppercase text-slate-500">
+            <div className="rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase text-[var(--sf-muted)]">
                 {session.game === 'td-3d'
                   ? 'Waves'
                   : session.game === 'skytiles-3d'
                     ? 'Placement'
-                    : 'Critical Hits'}
+                    : session.game === 'bossraid-3d'
+                      ? 'Critical Hits'
+                      : 'Answered'}
               </div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-blue-600">
+              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-blue-500">
                 {session.game === 'td-3d'
                   ? `${session.wavesCleared ?? 0}/${session.totalWaves ?? 10}`
                   : session.game === 'skytiles-3d'
                     ? `#${session.placement ?? 1} of 8`
-                    : `${session.critsLanded ?? 0}`}
+                    : session.game === 'bossraid-3d'
+                      ? `${session.critsLanded ?? 0}`
+                      : `${session.correct}/${session.answered}`}
               </div>
             </div>
           </div>
 
           {/* Missed Questions Review */}
           {session.missed.length > 0 && (
-            <div className="border-t border-slate-200 px-6 py-5">
-              <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-slate-900">
+            <div className="border-t border-[var(--sf-border)] px-6 py-5">
+              <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-[var(--sf-text)]">
                 <AlertTriangle className="h-4.5 w-4.5 text-rose-500" />
                 Added to Weak-Spot Queue ({session.missed.length})
               </h2>
@@ -130,16 +140,16 @@ export function StudyRecapView({
                 {session.missed.map((q, idx) => (
                   <div
                     key={`${q.id}-${idx}`}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
+                    className="rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-xs"
                   >
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                    <span className="rounded-full bg-blue-500/12 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-300">
                       {q.topic}
                     </span>
-                    <div className="mt-1 font-bold text-slate-900">{q.question}</div>
-                    <div className="mt-1 font-bold text-emerald-700">
+                    <div className="mt-1 font-bold text-[var(--sf-text)]">{q.question}</div>
+                    <div className="mt-1 font-bold text-emerald-600 dark:text-emerald-400">
                       Correct: {q.options[q.answerIndex]}
                     </div>
-                    <p className="mt-0.5 text-slate-600">{q.explanation}</p>
+                    <p className="mt-0.5 text-[var(--sf-muted)]">{q.explanation}</p>
                   </div>
                 ))}
               </div>
@@ -147,14 +157,14 @@ export function StudyRecapView({
           )}
 
           {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sf-border)] bg-[var(--sf-surface-2)] px-6 py-4">
             <button
               type="button"
               onClick={onBackHub}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 border-b-4 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-4 py-2.5 text-xs font-bold text-[var(--sf-text)] hover:opacity-90 cursor-pointer"
             >
               <Home className="h-4 w-4" />
-              Back to Play
+              Back to Quiz
             </button>
 
             <div className="flex flex-wrap gap-2.5">

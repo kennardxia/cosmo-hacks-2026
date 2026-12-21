@@ -4,9 +4,18 @@ export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
 export type GradeId = 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
+export type DifficultyTierId = 'easy' | 'medium' | 'hard' | 'extreme';
+
 export type GameModeId = 'td-3d' | 'skytiles-3d' | 'bossraid-3d';
 
-export type SessionActivityId = GameModeId | 'weak-drill';
+export type StandaloneGameId = 'chess' | 'wordle' | 'vault-defuse' | 'laser-golf';
+
+export type SessionActivityId =
+  | GameModeId
+  | StandaloneGameId
+  | 'weak-drill'
+  | 'quick-quiz'
+  | 'alchemy';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -20,12 +29,18 @@ export type HeroSkinId =
 
 export type AppView =
   | 'home'
-  | 'hub'
+  | 'quiz'
+  | 'games'
+  | 'experiment'
+  | 'progress'
+  | 'quick-quiz'
   | 'td-3d'
   | 'skytiles-3d'
   | 'bossraid-3d'
-  | 'vault'
-  | 'progress'
+  | 'chess'
+  | 'wordle'
+  | 'vault-defuse'
+  | 'laser-golf'
   | 'recap';
 
 export interface Question {
@@ -64,18 +79,58 @@ export interface TopicStat {
   lastSeen: number;
 }
 
+export type ChessMoveClass = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+
+export interface ChessMoveReview {
+  ply: number;
+  san: string;
+  uci: string;
+  color: 'w' | 'b';
+  fenBefore: string;
+  fenAfter: string;
+  evalBeforeCp: number;
+  evalAfterCp: number;
+  bestMoveUci: string;
+  winChanceDrop: number;
+  accuracy: number;
+  classification: ChessMoveClass;
+}
+
+export interface ChessSavedGame {
+  id: string;
+  timestamp: number;
+  playerColor: 'w' | 'b';
+  difficultyLabel: string;
+  skillLevel: number;
+  result: string;
+  pgn: string;
+  whiteAccuracy: number;
+  blackAccuracy: number;
+  counts: Record<ChessMoveClass, number>;
+  moves: ChessMoveReview[];
+}
+
+export interface WordleStats {
+  played: number;
+  won: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
 export interface GameSessionResult {
   id: string;
   game: SessionActivityId;
   subject: SubjectId;
   yearTier: YearTierId;
   grade?: GradeId;
+  difficulty?: DifficultyTierId;
   deckTitle: string;
   weakSpotOnly: boolean;
   victory: boolean;
   score: number;
   xpEarned: number;
   coinsEarned: number;
+  metaNote?: string;
   // Game-specific stats
   wavesCleared?: number;
   totalWaves?: number;
@@ -99,6 +154,7 @@ export interface LastPlayedRef {
   subject: SubjectId;
   grade: GradeId;
   game: GameModeId;
+  difficulty?: DifficultyTierId;
 }
 
 export interface PlayerProgress {
@@ -128,6 +184,11 @@ export interface PlayerProgress {
   topicStats: Record<string, TopicStat>;
   savedWeakQuestions: Record<string, Question>;
   recentSessions: GameSessionResult[];
+  alchemyDiscovered: string[];
+  chessReviews: ChessSavedGame[];
+  wordleStats: WordleStats;
+  vaultDefuseWins: number;
+  laserGolfWins: number;
   lastUpdated: number;
 }
 
@@ -135,5 +196,6 @@ export interface ActiveSelection {
   subject: SubjectId;
   grade: GradeId;
   yearTier: YearTierId;
+  difficulty: DifficultyTierId;
   weakSpotOnly: boolean;
 }

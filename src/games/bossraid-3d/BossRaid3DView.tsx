@@ -11,8 +11,15 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
-import { GRADE_MAP, SUBJECT_MAP, computeRank } from '../../config/subjects';
+import type {
+  DifficultyTierId,
+  GameSessionResult,
+  GradeId,
+  PlayerProgress,
+  Question,
+  SubjectId,
+} from '../../types';
+import { DIFFICULTY_MAP, GRADE_MAP, SUBJECT_MAP, computeRank } from '../../config/subjects';
 import { HERO_SKIN_MAP } from '../../config/skins';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
@@ -28,6 +35,7 @@ import {
 interface BossRaid3DViewProps {
   subject: SubjectId;
   grade: GradeId;
+  difficulty: DifficultyTierId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -43,7 +51,6 @@ interface BossRaid3DViewProps {
   onExit: () => void;
 }
 
-const CRIT_WINDOW_MS = 6000;
 const KEYS = ['A', 'B', 'C', 'D'] as const;
 
 const MOVE_META: Record<BattleMoveId, { label: string; desc: string }> = {
@@ -56,6 +63,7 @@ const MOVE_META: Record<BattleMoveId, { label: string; desc: string }> = {
 export function BossRaid3DView({
   subject,
   grade,
+  difficulty,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -66,6 +74,9 @@ export function BossRaid3DView({
 }: BossRaid3DViewProps) {
   const subj = SUBJECT_MAP[subject];
   const gradeMeta = GRADE_MAP[grade];
+  const diffMeta = DIFFICULTY_MAP[difficulty];
+  const critWindowMs = diffMeta.critWindowMs;
+  const maxSpellSec = diffMeta.timerSeconds;
   const sylCode = subj.syllabuses[gradeMeta.tier].code;
   const rank = computeRank(progress.xp);
   const heroSkin = HERO_SKIN_MAP[progress.equippedSkin];
@@ -101,6 +112,7 @@ export function BossRaid3DView({
   const [activeQuiz, setActiveQuiz] = useState<ShuffledQuestion | null>(null);
   const [quizStartMs, setQuizStartMs] = useState(0);
   const [critPct, setCritPct] = useState(100);
+  const [spellTimeLeft, setSpellTimeLeft] = useState(maxSpellSec);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [wasCrit, setWasCrit] = useState(false);
 
@@ -134,14 +146,23 @@ export function BossRaid3DView({
         subject,
         yearTier: gradeMeta.tier,
         grade,
+        difficulty,
         deckTitle,
         weakSpotOnly,
         victory: summary.victory,
         score: summary.score,
-        xpEarned:
-          summary.bossPhaseReached * 55 + summary.critsLanded * 20 + (summary.victory ? 180 : 30),
-        coinsEarned:
-          summary.bossPhaseReached * 22 + summary.critsLanded * 10 + (summary.victory ? 105 : 20),
+        xpEarned: Math.round(
+          (summary.bossPhaseReached * 55 +
+            summary.critsLanded * 20 +
+            (summary.victory ? 180 : 30)) *
+          diffMeta.xpMultiplier
+        ),
+        coinsEarned: Math.round(
+          (summary.bossPhaseReached * 22 +
+            summary.critsLanded * 10 +
+            (summary.victory ? 105 : 20)) *
+          diffMeta.coinMultiplier
+        ),
         bossName: subj.bossName,
         bossPhaseReached: summary.bossPhaseReached,
         critsLanded: summary.critsLanded,
@@ -187,8 +208,9 @@ export function BossRaid3DView({
       setWasCrit(false);
       setQuizStartMs(performance.now());
       setCritPct(100);
+      setSpellTimeLeft(maxSpellSec);
     },
-    [activeQuiz, snap.phaseState, snap.spellCooldown, weakSpotOnly]
+    [activeQuiz, maxSpellSec, snap.phaseState, snap.spellCooldown, weakSpotOnly]
   );
 
   // Hotkeys 1-4 to pick battle move when ready
@@ -204,22 +226,12 @@ export function BossRaid3DView({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeQuiz, snap.phaseState, startMove]);
 
-  // Speed CRIT bar ticker while quiz modal is open
-  useEffect(() => {
-    if (!activeQuiz || selectedIdx !== null) return;
-    const id = window.setInterval(() => {
-      const elapsed = performance.now() - quizStartMs;
-      setCritPct(Math.max(0, Math.round(((CRIT_WINDOW_MS - elapsed) / CRIT_WINDOW_MS) * 100)));
-    }, 60);
-    return () => window.clearInterval(id);
-  }, [activeQuiz, quizStartMs, selectedIdx]);
-
   const chooseAnswer = useCallback(
     (idx: number) => {
       if (!activeQuiz || selectedIdx !== null) return;
       const elapsed = performance.now() - quizStartMs;
       const isRight = idx === activeQuiz.correctIndex;
-      const isCrit = isRight && elapsed <= CRIT_WINDOW_MS;
+      const isCrit = isRight && elapsed <= critWindowMs;
       setSelectedIdx(idx);
       setWasCrit(isCrit);
 
@@ -251,8 +263,23 @@ export function BossRaid3DView({
         sfx.wrong();
       }
     },
-    [activeQuiz, onAnswerRecorded, quizStartMs, selectedIdx]
+    [activeQuiz, critWindowMs, onAnswerRecorded, quizStartMs, selectedIdx]
   );
+
+  // Speed CRIT & Difficulty Spell Timer ticker while quiz modal is open
+  useEffect(() => {
+    if (!activeQuiz || selectedIdx !== null) return;
+    const id = window.setInterval(() => {
+      const elapsed = performance.now() - quizStartMs;
+      setCritPct(Math.max(0, Math.round(((critWindowMs - elapsed) / critWindowMs) * 100)));
+      const rem = Math.max(0, maxSpellSec - elapsed / 1000);
+      setSpellTimeLeft(rem);
+      if (rem <= 0) {
+        chooseAnswer(-1);
+      }
+    }, 60);
+    return () => window.clearInterval(id);
+  }, [activeQuiz, chooseAnswer, critWindowMs, maxSpellSec, quizStartMs, selectedIdx]);
 
   const confirmCast = useCallback(() => {
     if (!activeQuiz || selectedIdx === null || !pendingMove) return;
@@ -381,11 +408,10 @@ export function BossRaid3DView({
               {[1, 2, 3, 4, 5].map((n) => (
                 <Heart
                   key={n}
-                  className={`h-4.5 w-4.5 ${
-                    n <= heartsFull
+                  className={`h-4.5 w-4.5 ${n <= heartsFull
                       ? 'fill-rose-500 text-rose-600'
                       : 'fill-slate-200 text-slate-300'
-                  }`}
+                    }`}
                 />
               ))}
             </div>
@@ -501,11 +527,12 @@ export function BossRaid3DView({
               </div>
 
               <span
-                className={`rounded-full px-2.5 py-0.5 tabular-nums text-xs font-extrabold ${
-                  critPct > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'
-                }`}
+                className={`rounded-full px-2.5 py-0.5 tabular-nums text-xs font-extrabold ${critPct > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                  }`}
               >
-                {critPct > 0 ? 'SPEED CRIT (<6s)' : 'Standard Power'}
+                {critPct > 0
+                  ? `SPEED CRIT (<${(critWindowMs / 1000).toFixed(1)}s)`
+                  : `Timer ${spellTimeLeft.toFixed(1)}s`}
               </span>
             </div>
 
@@ -553,11 +580,10 @@ export function BossRaid3DView({
 
               {selectedIdx !== null && (
                 <div
-                  className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
-                    selectedIdx === activeQuiz.correctIndex
+                  className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${selectedIdx === activeQuiz.correctIndex
                       ? 'border-emerald-200 bg-emerald-50'
                       : 'border-rose-200 bg-rose-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">

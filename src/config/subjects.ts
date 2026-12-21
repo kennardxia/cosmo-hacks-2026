@@ -1,4 +1,85 @@
-import type { GradeId, SubjectId, YearTierId } from '../types';
+import type { DifficultyTierId, GradeId, SubjectId, YearTierId } from '../types';
+
+export interface DifficultyTierMeta {
+  id: DifficultyTierId;
+  label: string;
+  shortLabel: string;
+  timerSeconds: number;
+  skyTilesSeconds: number;
+  critWindowMs: number;
+  xpMultiplier: number;
+  coinMultiplier: number;
+  tagline: string;
+  badgeClass: string;
+  activeClass: string;
+}
+
+export const DIFFICULTY_TIERS: DifficultyTierMeta[] = [
+  {
+    id: 'easy',
+    label: 'Easy',
+    shortLabel: 'Easy',
+    timerSeconds: 25,
+    skyTilesSeconds: 14,
+    critWindowMs: 9000,
+    xpMultiplier: 1.0,
+    coinMultiplier: 1.0,
+    tagline: '25s per question · Relaxed pace',
+    badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    activeClass: 'btn-primary-emerald',
+  },
+  {
+    id: 'medium',
+    label: 'Medium',
+    shortLabel: 'Medium',
+    timerSeconds: 18,
+    skyTilesSeconds: 11,
+    critWindowMs: 6500,
+    xpMultiplier: 1.25,
+    coinMultiplier: 1.25,
+    tagline: '18s per question · 1.25× Rewards',
+    badgeClass: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30',
+    activeClass: 'btn-primary-blue',
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    shortLabel: 'Hard',
+    timerSeconds: 12,
+    skyTilesSeconds: 8.5,
+    critWindowMs: 4800,
+    xpMultiplier: 1.6,
+    coinMultiplier: 1.5,
+    tagline: '12s per question · 1.6× Rewards',
+    badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35',
+    activeClass: 'btn-primary-gold',
+  },
+  {
+    id: 'extreme',
+    label: 'Extreme Hard',
+    shortLabel: 'Extreme',
+    timerSeconds: 8,
+    skyTilesSeconds: 6.5,
+    critWindowMs: 3500,
+    xpMultiplier: 2.2,
+    coinMultiplier: 2.0,
+    tagline: '8s per question · 2.2× Rewards',
+    badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35',
+    activeClass: 'btn-primary-rose',
+  },
+];
+
+export const DIFFICULTY_MAP: Record<DifficultyTierId, DifficultyTierMeta> = {
+  easy: DIFFICULTY_TIERS[0],
+  medium: DIFFICULTY_TIERS[1],
+  hard: DIFFICULTY_TIERS[2],
+  extreme: DIFFICULTY_TIERS[3],
+};
+
+export function normalizeDifficulty(raw: unknown): DifficultyTierId {
+  if (raw === 'easy' || raw === 'medium' || raw === 'hard' || raw === 'extreme') return raw;
+  return 'medium';
+}
 
 export interface SyllabusRef {
   code: string;

@@ -1,4 +1,5 @@
 import type {
+  ChessSavedGame,
   GameModeId,
   GameSessionResult,
   GradeId,
@@ -11,8 +12,10 @@ import type {
   ThemeMode,
   TopicStat,
 } from '../types';
-import { normalizeGrade, normalizeYearTier } from '../config/subjects';
+import { normalizeDifficulty, normalizeGrade, normalizeYearTier } from '../config/subjects';
 import { HERO_SKIN_MAP } from '../config/skins';
+
+const DEFAULT_ALCHEMY_STARTERS = ['hydrogen', 'oxygen', 'carbon', 'water', 'energy', 'earth'];
 
 const STORAGE_KEY = 'studyfort_save_v4';
 const LEGACY_KEYS = ['studyfort_save_v3', 'studyfort_progress_v2', 'studyfort_progress_v1'];
@@ -77,12 +80,27 @@ export function createDefaultProgress(): PlayerProgress {
     topicStats: {},
     savedWeakQuestions: {},
     recentSessions: [],
+    alchemyDiscovered: [...DEFAULT_ALCHEMY_STARTERS],
+    chessReviews: [],
+    wordleStats: { played: 0, won: 0, currentStreak: 0, bestStreak: 0 },
+    vaultDefuseWins: 0,
+    laserGolfWins: 0,
     lastUpdated: Date.now(),
   };
 }
 
 function normalizeActivityId(raw: string): SessionActivityId {
-  if (raw === 'weak-drill') return 'weak-drill';
+  if (
+    raw === 'weak-drill' ||
+    raw === 'quick-quiz' ||
+    raw === 'chess' ||
+    raw === 'wordle' ||
+    raw === 'vault-defuse' ||
+    raw === 'laser-golf' ||
+    raw === 'alchemy'
+  ) {
+    return raw;
+  }
   if (raw === 'td-3d' || raw === 'tower-defense') return 'td-3d';
   if (raw === 'skytiles-3d' || raw === 'runner-3d' || raw === 'meteor-defender') {
     return 'skytiles-3d';
@@ -101,7 +119,8 @@ function normalizeActivityId(raw: string): SessionActivityId {
 
 function normalizeGameId(raw: string): GameModeId {
   const act = normalizeActivityId(raw);
-  return act === 'weak-drill' ? 'bossraid-3d' : act;
+  if (act === 'td-3d' || act === 'skytiles-3d' || act === 'bossraid-3d') return act;
+  return 'td-3d';
 }
 
 function normalizeSubject(raw: unknown): SubjectId {
@@ -178,12 +197,14 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
         subject: normalizeSubject(rec.subject),
         yearTier,
         grade,
+        difficulty: rec.difficulty ? normalizeDifficulty(rec.difficulty) : undefined,
         deckTitle: String(rec.deckTitle ?? 'Cambridge Session'),
         weakSpotOnly: Boolean(rec.weakSpotOnly),
         victory: Boolean(rec.victory),
         score: Math.max(0, Number(rec.score) || 0),
         xpEarned: Math.max(0, Number(rec.xpEarned) || 0),
         coinsEarned: Math.max(0, Number(rec.coinsEarned) || 0),
+        metaNote: typeof rec.metaNote === 'string' ? rec.metaNote : undefined,
         wavesCleared: rec.wavesCleared !== undefined ? Number(rec.wavesCleared) : undefined,
         totalWaves: rec.totalWaves !== undefined ? Number(rec.totalWaves) : undefined,
         mapName: rec.mapName ? String(rec.mapName) : undefined,
@@ -255,12 +276,38 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
             subject: normalizeSubject((p.lastPlayed as Record<string, unknown>).subject),
             grade: normalizeGrade((p.lastPlayed as Record<string, unknown>).grade),
             game: normalizeGameId(String((p.lastPlayed as Record<string, unknown>).game ?? 'td-3d')),
+            difficulty: (p.lastPlayed as Record<string, unknown>).difficulty
+              ? normalizeDifficulty((p.lastPlayed as Record<string, unknown>).difficulty)
+              : 'medium',
           }
         : undefined,
     questionStats,
     topicStats,
     savedWeakQuestions,
     recentSessions,
+    alchemyDiscovered: Array.isArray(p.alchemyDiscovered)
+      ? Array.from(new Set([...DEFAULT_ALCHEMY_STARTERS, ...p.alchemyDiscovered.map(String)]))
+      : [...DEFAULT_ALCHEMY_STARTERS],
+    chessReviews: Array.isArray(p.chessReviews)
+      ? (p.chessReviews.slice(0, 20) as ChessSavedGame[])
+      : [],
+    wordleStats:
+      p.wordleStats && typeof p.wordleStats === 'object'
+        ? {
+            played: Math.max(0, Number((p.wordleStats as Record<string, unknown>).played) || 0),
+            won: Math.max(0, Number((p.wordleStats as Record<string, unknown>).won) || 0),
+            currentStreak: Math.max(
+              0,
+              Number((p.wordleStats as Record<string, unknown>).currentStreak) || 0
+            ),
+            bestStreak: Math.max(
+              0,
+              Number((p.wordleStats as Record<string, unknown>).bestStreak) || 0
+            ),
+          }
+        : { played: 0, won: 0, currentStreak: 0, bestStreak: 0 },
+    vaultDefuseWins: Math.max(0, Number(p.vaultDefuseWins) || 0),
+    laserGolfWins: Math.max(0, Number(p.laserGolfWins) || 0),
     lastUpdated: Number(p.lastUpdated) || Date.now(),
   };
 }
@@ -541,7 +588,9 @@ export function recordSession(
       ? Array.from(new Set([...progress.bossRaidDefeated, session.bossName]))
       : progress.bossRaidDefeated;
 
-  const isGameRun = session.game !== 'weak-drill';
+  const isGameRun = session.game !== 'weak-drill' && session.game !== 'alchemy';
+  const is3dQuizMode =
+    session.game === 'td-3d' || session.game === 'skytiles-3d' || session.game === 'bossraid-3d';
 
   return {
     ...progress,
@@ -569,15 +618,49 @@ export function recordSession(
         ? Math.max(progress.bossRaidBestScore, session.score)
         : progress.bossRaidBestScore,
     bossRaidDefeated,
+    vaultDefuseWins:
+      progress.vaultDefuseWins + (session.game === 'vault-defuse' && session.victory ? 1 : 0),
+    laserGolfWins:
+      progress.laserGolfWins + (session.game === 'laser-golf' && session.victory ? 1 : 0),
     recentSessions: [session, ...progress.recentSessions].slice(0, MAX_RECENT_SESSIONS),
-    lastPlayed:
-      session.game !== 'weak-drill'
-        ? {
-            subject: session.subject,
-            grade: session.grade ?? normalizeGrade(session.yearTier),
-            game: session.game,
-          }
-        : progress.lastPlayed,
+    lastPlayed: is3dQuizMode
+      ? {
+          subject: session.subject,
+          grade: session.grade ?? normalizeGrade(session.yearTier),
+          game: session.game as GameModeId,
+          difficulty: session.difficulty ?? progress.lastPlayed?.difficulty ?? 'medium',
+        }
+      : progress.lastPlayed,
+    lastUpdated: Date.now(),
+  };
+}
+
+export function saveChessReviewRecord(
+  progress: PlayerProgress,
+  review: ChessSavedGame
+): PlayerProgress {
+  const filtered = progress.chessReviews.filter((r) => r.id !== review.id);
+  return {
+    ...progress,
+    chessReviews: [review, ...filtered].slice(0, 20),
+    lastUpdated: Date.now(),
+  };
+}
+
+export function clearSessionHistory(
+  progress: PlayerProgress,
+  modeFilter?: SessionActivityId | 'all'
+): PlayerProgress {
+  const nextSessions =
+    !modeFilter || modeFilter === 'all'
+      ? []
+      : progress.recentSessions.filter((s) => s.game !== modeFilter);
+  const nextChess =
+    !modeFilter || modeFilter === 'all' || modeFilter === 'chess' ? [] : progress.chessReviews;
+  return {
+    ...progress,
+    recentSessions: nextSessions,
+    chessReviews: nextChess,
     lastUpdated: Date.now(),
   };
 }
