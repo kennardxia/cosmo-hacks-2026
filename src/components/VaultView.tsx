@@ -340,7 +340,7 @@ export function VaultView({ progress, onUnlockOrEquip }: VaultViewProps) {
     tab === 'heroes' ? [...HERO_CLIPS] : gallerySpec.isAnimated ? (gallerySpec.clips ?? []) : [];
 
   return (
-    <div className="relative h-[calc(100vh-46px)] w-full overflow-hidden">
+    <div className="relative h-[calc(100vh-48px)] w-full overflow-hidden">
       <canvas
         ref={canvasRef}
         className="block h-full w-full cursor-grab active:cursor-grabbing touch-none"

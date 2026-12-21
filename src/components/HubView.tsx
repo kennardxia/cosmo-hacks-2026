@@ -136,7 +136,7 @@ export function HubView({
   const activeGame = gameModes.find((g) => g.id === selectedMode) ?? gameModes[0];
 
   return (
-    <div className="launcher-bg h-[calc(100vh-46px)] w-full overflow-hidden">
+    <div className="launcher-bg h-[calc(100vh-48px)] w-full overflow-hidden">
       <div className="mx-auto grid h-full max-w-[1600px] grid-cols-1 gap-3.5 p-3.5 lg:grid-cols-12">
         {/* LEFT COLUMN: INTERACTIVE STUDIO GAME LAUNCHER & CAMBRIDGE COMMAND CENTER */}
         <div className="flex flex-col gap-2.5 overflow-y-auto pr-1 lg:col-span-7">
@@ -445,9 +445,9 @@ export function HubView({
           </div>
 
           {/* Primary Launch Footer Bar right under 3D Preview */}
-          <div className="flex items-center justify-between gap-3 border-t border-white/12 bg-[#0B151B] px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3 border-t border-[#D7A647]/30 bg-[#112029] px-4 py-3.5">
             <div className="min-w-0">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#FCE38A]/80">
                 Ready to Play · {activeYear.shortLabel} {activeSubject.name}
               </div>
               <div className="truncate font-display text-base font-bold text-white">
@@ -458,7 +458,7 @@ export function HubView({
             <button
               type="button"
               onClick={() => onLaunchGame(selectedMode)}
-              className={`btn-game inline-flex shrink-0 items-center gap-2 rounded-2xl px-6 py-3 font-display text-sm font-bold cursor-pointer ${activeGame.btnClass}`}
+              className="btn-game btn-gold-embossed inline-flex shrink-0 items-center gap-2 rounded-2xl px-6 py-3 font-display text-sm font-bold cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
               PLAY NOW

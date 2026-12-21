@@ -59,9 +59,9 @@ export function QuizModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="animate-pop w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-[#F5B731]/55 bg-[#0F1B22] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+      <div className="animate-pop fantasy-plaque w-full max-w-2xl overflow-hidden rounded-3xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#15252F] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D7A647]/35 bg-[#162C36] px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-bold text-[#F5B731]">{title}</span>
             <span className="rounded-lg border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300">
