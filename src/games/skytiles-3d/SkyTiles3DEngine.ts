@@ -21,17 +21,18 @@ import { sfx } from '../../utils/audio';
 
 export const SKYTILES_TOTAL_ROUNDS = 8;
 export const TILE_KEYS = ['A', 'B', 'C', 'D'] as const;
-export const TILE_HEX = ['#EF5B3B', '#F5B731', '#22C55E', '#38BDF8'] as const;
-export const TILE_NUM = [0xef5b3b, 0xf5b731, 0x22c55e, 0x38bdf8] as const;
+// Matches Reference Image 2 palette: A Emerald Green, B Sky Blue, C Warm Gold, D Coral Red
+export const TILE_HEX = ['#22C55E', '#38BDF8', '#F5B731', '#EF5B3B'] as const;
+export const TILE_NUM = [0x22c55e, 0x38bdf8, 0xf5b731, 0xef5b3b] as const;
 
-// 2x2 suspended sky platforms with jumpable center gaps
+// 4×4 (16 individual beveled gold-trimmed sky tiles!) arranged in 4 colorful strips/zones A, B, C, D
 const TILE_SIZE = 7.4;
 const TILE_HALF = TILE_SIZE / 2;
 const TILE_CENTERS: [number, number][] = [
-  [-4.1, -4.1], // A: Top-Left
-  [4.1, -4.1],  // B: Top-Right
-  [-4.1, 4.1],  // C: Bottom-Left
-  [4.1, 4.1],   // D: Bottom-Right
+  [-4.1, -4.1], // A: Emerald Zone
+  [4.1, -4.1],  // B: Sky Blue Zone
+  [-4.1, 4.1],  // C: Warm Gold Zone
+  [4.1, 4.1],   // D: Coral Red Zone
 ];
 
 const RIVAL_SKINS: HeroSkinId[] = [
@@ -107,23 +108,36 @@ function makeTileTopTexture(letter: string, hex: string): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
 
+  // Rich beveled ceramic/stone sky-tile face with gilded inner border (Matches Reference Image 2!)
   ctx.fillStyle = hex;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle geometric border & diamond inlay
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 14;
+  // Specular top bevel sheen
+  const g = ctx.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, 'rgba(255,255,255,0.28)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Embossed double inner rim
+  ctx.strokeStyle = 'rgba(255, 244, 196, 0.72)';
+  ctx.lineWidth = 12;
   ctx.strokeRect(14, 14, 228, 228);
 
-  ctx.fillStyle = 'rgba(11, 20, 26, 0.34)';
-  ctx.beginPath();
-  ctx.arc(128, 128, 72, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(26, 26, 204, 204);
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 108px "Fredoka", "Segoe UI", sans-serif';
+  // Embossed shadow letter
+  ctx.font = '800 132px "Fredoka", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  ctx.fillText(letter, 132, 142);
+
+  // Bright gold-white carved letter
+  ctx.fillStyle = '#FFFDF5';
   ctx.fillText(letter, 128, 134);
 
   const tex = new THREE.CanvasTexture(c);
@@ -217,9 +231,9 @@ export class SkyTiles3DEngine {
       shadowBounds: 20,
     });
 
-    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 160);
-    this.camera.position.set(0, 15.5, 16.5);
-    this.camera.lookAt(0, 0.5, 0.5);
+    this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.2, 160);
+    this.camera.position.set(-5.2, 14.5, 16.8);
+    this.camera.lookAt(0, 0.4, 0.4);
 
     this.particles = new Particle3DSystem(this.scene);
 
@@ -249,7 +263,15 @@ export class SkyTiles3DEngine {
   }
 
   private buildSkyArena(): void {
-    // 4 Suspended Color-Coded 3D Sky Tiles
+    // 4×4 Grid of 16 Beveled Gold-Trimmed Suspended Sky Tiles (4 tiles per A/B/C/D sector!)
+    const goldRimMat = flatMat(0xd6a442, { metalness: 0.45, roughness: 0.38 });
+    const subOffsets: [number, number][] = [
+      [-1.85, -1.85],
+      [1.85, -1.85],
+      [-1.85, 1.85],
+      [1.85, 1.85],
+    ];
+
     for (let i = 0; i < 4; i++) {
       const [cx, cz] = TILE_CENTERS[i];
       const g = new THREE.Group();
@@ -258,11 +280,11 @@ export class SkyTiles3DEngine {
       const tex = makeTileTopTexture(TILE_KEYS[i], TILE_HEX[i]);
       const topMat = new THREE.MeshStandardMaterial({
         map: tex,
-        roughness: 0.55,
-        metalness: 0.08,
+        roughness: 0.42,
+        metalness: 0.12,
       });
-      const sideMat = flatMat(TILE_NUM[i], { roughness: 0.65 });
-      const topMesh = new THREE.Mesh(new THREE.BoxGeometry(TILE_SIZE, 0.65, TILE_SIZE), [
+      const sideMat = flatMat(TILE_NUM[i], { roughness: 0.58 });
+      const topMesh = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.44, 3.52), [
         sideMat,
         sideMat,
         topMat,
@@ -270,26 +292,29 @@ export class SkyTiles3DEngine {
         sideMat,
         sideMat,
       ]);
-      topMesh.position.y = -0.325;
-      topMesh.receiveShadow = true;
-      topMesh.castShadow = true;
+
+      // Build 4 gleaming individual gold-trimmed sub-tiles per sector -> 16-tile Sky Grid!
+      for (const [ox, oz] of subOffsets) {
+        const sub = topMesh.clone();
+        sub.position.set(ox, -0.22, oz);
+        sub.receiveShadow = true;
+        sub.castShadow = true;
+
+        const goldBase = new THREE.Mesh(new THREE.BoxGeometry(3.64, 0.36, 3.64), goldRimMat);
+        goldBase.position.set(ox, -0.58, oz);
+        goldBase.receiveShadow = true;
+        goldBase.castShadow = true;
+        g.add(sub, goldBase);
+      }
 
       // Sculpted Sculta underside sky-thruster pad loaded asynchronously
       const underHolder = new THREE.Group();
-      g.add(topMesh, underHolder);
-      void instantiateStaticModel('skytile_pad', 2.45, { restOnYZero: false }).then((padModel) => {
+      g.add(underHolder);
+      void instantiateStaticModel('skytile_pad', 2.25, { restOnYZero: false }).then((padModel) => {
         if (this.disposed) return;
         if (padModel) {
-          padModel.position.y = -0.15;
+          padModel.position.y = -0.36;
           underHolder.add(padModel);
-        } else {
-          const under = new THREE.Mesh(
-            new THREE.CylinderGeometry(TILE_SIZE * 0.52, TILE_SIZE * 0.25, 1.35, 4),
-            flatMat(0x475569, { roughness: 0.92 })
-          );
-          under.rotation.y = Math.PI / 4;
-          under.position.y = -1.3;
-          underHolder.add(under);
         }
       });
       this.scene.add(g);
@@ -321,25 +346,41 @@ export class SkyTiles3DEngine {
       this.bridges.push(br);
     }
 
-    // Scenic floating mini-islands & fluffy clouds beneath the sky arena
+    // Scenic floating mini-islands with Ancient Ruined Stone Pillars (Matches Reference Image 2!)
+    const ruinStoneMat = flatMat(0xd6ccb8, { roughness: 0.88 });
     const decoCoords: [number, number, number, number][] = [
-      [-17, -4, -14, 2.8],
-      [17.5, -3.5, -13, 3.1],
-      [-18, -5, 10, 2.5],
-      [18, -4.5, 11, 2.6],
+      [-15.5, -1.8, -8.5, 3.2],
+      [15.8, -1.4, -7.8, 3.4],
+      [-17.2, -4.5, 9.5, 2.5],
+      [17.5, -4.0, 10.2, 2.6],
     ];
-    for (const [x, y, z, r] of decoCoords) {
+    decoCoords.forEach(([x, y, z, r], idx) => {
       const ig = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.82, 0.7, 7), flatMat(0x52ad45));
-      const bot = new THREE.Mesh(new THREE.ConeGeometry(r * 0.82, r * 1.4, 7), flatMat(0x7d6143));
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.84, 0.8, 7), flatMat(0x52ad45));
+      const bot = new THREE.Mesh(new THREE.ConeGeometry(r * 0.84, r * 1.65, 7), flatMat(0x7c6450));
       bot.rotation.x = Math.PI;
-      bot.position.y = -0.35 - r * 0.7;
-      const tr = createLowPolyTree('pine', 0.9);
-      tr.position.y = 0.3;
-      ig.add(top, bot, tr);
+      bot.position.y = -0.4 - r * 0.82;
+      ig.add(top, bot);
+
+      if (idx < 2) {
+        // Ancient stone ruin pillar + lintel block!
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.4, 0.85), ruinStoneMat);
+        p1.position.set(-0.6, 2.0, 0);
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.2, 0.75), ruinStoneMat);
+        p2.position.set(0.8, 1.4, 0.2);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.35, 1.15), ruinStoneMat);
+        cap.position.set(-0.6, 3.8, 0);
+        p1.castShadow = true;
+        p2.castShadow = true;
+        ig.add(p1, p2, cap);
+      } else {
+        const tr = createLowPolyTree('pine', 0.9);
+        tr.position.y = 0.35;
+        ig.add(tr);
+      }
       ig.position.set(x, y, z);
       this.scene.add(ig);
-    }
+    });
 
     for (let i = 0; i < 12; i++) {
       const cl = createCloudMesh(1.4 + (i % 3) * 0.5);
@@ -814,8 +855,8 @@ export class SkyTiles3DEngine {
     const sy = (Math.random() - 0.5) * this.shake;
     const px = this.player ? this.player.pos.x * 0.22 : 0;
     const pz = this.player ? this.player.pos.z * 0.16 : 0;
-    this.camera.position.set(px + sx, 14.5 + sy, 16.5 + pz);
-    this.camera.lookAt(px * 0.5, 0.2, pz * 0.3);
+    this.camera.position.set(px - 3.4 + sx, 13.8 + sy, 17.4 + pz);
+    this.camera.lookAt(px * 0.45, -0.35, pz * 0.35 - 0.6);
 
     for (const cl of this.clouds) {
       cl.position.x += dt * 0.7;

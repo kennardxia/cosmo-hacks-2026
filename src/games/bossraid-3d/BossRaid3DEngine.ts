@@ -254,6 +254,55 @@ export class BossRaid3DEngine {
     innerSeal.position.y = 0.04;
     this.scene.add(innerSeal);
 
+    // Classical Arched Sandstone Colosseum Back Gallery & Hanging Royal Gold Banners (Matches Reference Image 3!)
+    const wallMat = flatMat(0xd4c3a3, { roughness: 0.86 });
+    const trimStoneMat = flatMat(0xbda987, { roughness: 0.88 });
+    const bannerMat = flatMat(0xd49b2a, { roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
+    const archCount = 7;
+    for (let i = 0; i < archCount; i++) {
+      const a = Math.PI + ((i + 0.5) / archCount) * Math.PI; // Back semicircle behind boss
+      const rx = Math.cos(a) * 14.3;
+      const rz = Math.sin(a) * 14.3;
+      const wallSeg = new THREE.Group();
+      wallSeg.position.set(rx, 0, rz);
+      wallSeg.lookAt(0, 0, 0);
+
+      // Left & right stone piers + overhead arch lintel
+      const pierL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.4, 1.0), wallMat);
+      pierL.position.set(-2.3, 2.7, 0);
+      const pierR = pierL.clone();
+      pierR.position.x = 2.3;
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.75, 1.25), trimStoneMat);
+      cornice.position.set(0, 5.65, 0);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.15, 0.75), wallMat);
+      parapet.position.set(0, 0.58, 0);
+
+      // Hanging Golden Royal Banner on alternating piers
+      if (i % 2 === 0) {
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 2.65), bannerMat);
+        banner.position.set(-2.3, 3.35, 0.56);
+        wallSeg.add(banner);
+      }
+
+      wallSeg.add(pierL, pierR, cornice, parapet);
+      this.scene.add(wallSeg);
+    }
+
+    // Distant floating sunlit waterfall island visible beyond the Colosseum arches!
+    const distIsl = new THREE.Group();
+    const distTop = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 4.6, 1.4, 8), flatMat(0x52ad45));
+    const distBot = new THREE.Mesh(new THREE.ConeGeometry(4.6, 8.5, 8), flatMat(0x7c6450));
+    distBot.rotation.x = Math.PI;
+    distBot.position.y = -4.95;
+    const distFall = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 12, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+    );
+    distFall.position.set(0, -5.5, 4.4);
+    distIsl.add(distTop, distBot, distFall);
+    distIsl.position.set(22, 3.2, -32);
+    this.scene.add(distIsl);
+
     // Floating sunlit clouds
     for (let i = 0; i < 7; i++) {
       const cl = createCloudMesh(1.35 + (i % 3) * 0.4);
@@ -400,15 +449,30 @@ export class BossRaid3DEngine {
         this.heroHp = Math.min(HERO_MAX_HP, this.heroHp + 10);
       }
 
-      // 3D Sky Relic Beam + Explosion on Boss!
+      // Direct Hero-to-Boss 3D Relic Energy Beam + Impact Sky Flash (Matches Reference Image 3!)
       const beamCol = isCrit ? 0xfde047 : 0x38bdf8;
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(isCrit ? 1.85 : 1.15, isCrit ? 2.4 : 1.5, 22, 12),
-        new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.85 })
+      const startPt = this.heroPos.clone().setY(1.35);
+      const endPt = this.bossPos.clone().setY(2.35);
+      const beamLen = Math.max(0.5, startPt.distanceTo(endPt));
+      const directBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(isCrit ? 0.34 : 0.22, isCrit ? 0.16 : 0.12, beamLen, 10),
+        new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.92 })
       );
-      beam.position.set(this.bossPos.x, 11, this.bossPos.z);
-      this.scene.add(beam);
-      this.spellBeams.push({ mesh: beam, life: 0.45 });
+      directBeam.position.copy(startPt).lerp(endPt, 0.5);
+      directBeam.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        endPt.clone().sub(startPt).normalize()
+      );
+      this.scene.add(directBeam);
+      this.spellBeams.push({ mesh: directBeam, life: 0.48 });
+
+      const skyBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(isCrit ? 1.55 : 0.95, isCrit ? 2.1 : 1.3, 20, 12),
+        new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.55 })
+      );
+      skyBeam.position.set(this.bossPos.x, 10, this.bossPos.z);
+      this.scene.add(skyBeam);
+      this.spellBeams.push({ mesh: skyBeam, life: 0.38 });
 
       this.particles.burst(
         this.bossPos.clone().setY(2.0),
@@ -865,8 +929,8 @@ export class BossRaid3DEngine {
     const sy = (Math.random() - 0.5) * this.shake;
     const midX = (this.heroPos.x + this.bossPos.x) * 0.35;
     const midZ = (this.heroPos.z + this.bossPos.z) * 0.28;
-    this.camera.position.set(midX + sx, 14.2 + sy, midZ + 17.5);
-    this.camera.lookAt(midX * 0.85, 1.4, midZ - 1.5);
+    this.camera.position.set(midX + sx, 8.4 + sy, midZ + 15.8);
+    this.camera.lookAt(midX * 0.85, 2.0, midZ - 2.6);
   }
 
   private emitSnap(): void {

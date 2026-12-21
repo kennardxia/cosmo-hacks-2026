@@ -452,6 +452,48 @@ export class Td3DEngine {
       }
       this.scene.add(shoreInst);
 
+      // Floating cliff boulders drifting around the floating island rim (Matches Reference Image 1!)
+      const rockMat = flatMat(0x6e5945, { roughness: 0.94 });
+      for (const [rx, ry, rz, rs] of [
+        [-18.8, -2.6, 8.8, 0.85],
+        [-19.6, -4.8, 5.2, 0.55],
+        [18.8, -2.8, 8.4, 0.9],
+        [19.5, -5.2, 4.6, 0.58],
+        [-18.4, -3.4, -7.8, 0.72],
+        [18.6, -3.2, -7.6, 0.78],
+      ] as [number, number, number, number][]) {
+        const bld = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+        bld.position.set(rx, ry, rz);
+        bld.rotation.set(rx, ry, rz);
+        this.scene.add(bld);
+      }
+
+      // Scenic medieval wooden fences along cliffside edges!
+      const fencePostMat = flatMat(0x6b4423, { roughness: 0.88 });
+      const fenceRailMat = flatMat(0x8c5b30, { roughness: 0.84 });
+      const fenceSegments: [number, number, number, number][] = [
+        [-13.5, 10.6, -6.5, 10.6],
+        [6.5, 10.6, 13.5, 10.6],
+        [-13.5, -10.6, -6.5, -10.6],
+        [6.5, -10.6, 13.5, -10.6],
+      ];
+      for (const [x1, z1, x2, z2] of fenceSegments) {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const railTop = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fenceRailMat);
+        railTop.position.set((x1 + x2) / 2, 0.58, (z1 + z2) / 2);
+        const railBot = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fenceRailMat);
+        railBot.position.set((x1 + x2) / 2, 0.30, (z1 + z2) / 2);
+        this.scene.add(railTop, railBot);
+        const posts = 5;
+        for (let p = 0; p <= posts; p++) {
+          const px = x1 + ((x2 - x1) * p) / posts;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), fencePostMat);
+          post.position.set(px, 0.38, z1);
+          post.castShadow = true;
+          this.scene.add(post);
+        }
+      }
+
       // Timber bridge anchors (swapped asynchronously to Sculta bridge_timber.glb!)
       // Fallback planks are rendered only if GLB fails to load.
     }
@@ -586,6 +628,15 @@ export class Td3DEngine {
       hit.castShadow = true;
       hit.userData = { padIndex: idx };
       holder.add(hit);
+
+      // Glowing cyan socket disc inside every build pedestal (Matches Reference Image 1!)
+      const glowSocket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.62, 0.05, 10),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72 })
+      );
+      glowSocket.position.y = 0.29;
+      glowSocket.userData = { padIndex: idx };
+      holder.add(glowSocket);
 
       this.scene.add(holder);
       this.padHitTargets.push(holder);
