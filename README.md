@@ -10,9 +10,9 @@ Most study apps feel like flat multiple-choice forms with stickers on top, and p
 
 ---
 
-## Live 3D World & 3 Core 3D Games
-- **Live 3D Floating Kingdom Hub:** Full-window sunlit 3D floating island with a crafted stronghold, waterfall, orbiting game beacons, and your currently equipped rigged 3D Hero—drag anywhere to orbit 360°.
-- **3D Hero Vault (6 Unlockable Playable 3D Skins):** Inspect all 6 rigged heroes (*Emerald Knight, Sunstone Ranger, Glacier Archmage, Cobalt Vanguard, Solar Paladin*, and winged *Crimson Dragonlord*) on a 360° 3D turntable with live animation previews (`Idle`, `Run`, `Jump`, `Attack`), unlocked strictly with **Study Coins** earned by studying.
+## Interactive Desktop Game Launcher & 3 Core 3D Games
+- **Interactive Desktop Game Launcher (Live 3D Mode Stage):** Two-column native desktop studio interface with Cambridge Year/Subject loadout cards, Scholar Rank medallion, Weak-Spot quick-drill banner, and a live 360° draggable Three.js showcase stage that dynamically previews whichever 3D world you select (*Bastion Fortress + Flapping Dragon*, *SkyTiles Arena*, or *Colosseum Boss Duel*) with live BoneDry animation triggers (`Idle`, `Run`, `Jump`, `Attack`, `Hit`) and turntable spin controls.
+- **3D Vault & Craft Model Gallery:** Inspect all **6 unlockable playable 3D Hero skins** (*Emerald Knight, Sunstone Ranger, Glacier Archmage, Cobalt Vanguard, Solar Paladin*, and winged *Crimson Dragonlord*) AND browse our **10-model Sculta + BoneDry 3D Gallery** (*Dragon Warlord Boss, Relic Colossus Boss, Orc Warbrute, Dread Iron Knight, Goblin Scout, Citadel Stronghold*, and all 4 towers) on a 360° turntable with live multi-joint BoneDry animation clips.
 
 1. **Bastion 3D Tower Defense**
    - **Sculpted Floating Cliff Biomes:** *Emerald Valley* (animated flowing river, shore stones, timber bridges, cliff waterfalls), *Sunstone Gorge*, and *Frostpeak Citadel*—each with **12 octagonal stone pedestals**, drifting clouds, bobbing mini-islands, and GPU `InstancedMesh` cobblestones & foliage.
@@ -33,10 +33,10 @@ Most study apps feel like flat multiple-choice forms with stickers on top, and p
 ---
 
 ## 3D Asset Pipeline (`sculta` + `bonedry`)
-All 17 `.glb` 3D assets (~1.1 MB total) live in `public/assets/models/` and are reproducibly generated from pure-Rust headless WASM scripts stored in `tools/generate-assets/`:
-- **`sculta` (Watertight Stylized CAD/3D Architecture & Props):** `tower_archer.glb`, `tower_ice.glb`, `tower_cannon.glb`, `tower_lightning.glb`, `castle_keep.glb`, `spawn_portal.glb`, `build_pedestal.glb`, `crystal_shrine.glb`, `prop_tree_pine.glb`, `prop_cactus.glb`, `prop_rock.glb`, plus multi-part dragon geometry.
-- **`bonedry` (Skeletal Rigging, XPBD Cloth Capes & Multi-Clip Animation):** `hero_knight.glb` (6 packed clips: `idle`, `run`, `jump`, `attack`, `hit`, `fall` + sword/shield/cape), `enemy_goblin.glb`, `enemy_orc.glb`, `enemy_knight.glb`, `boss_colossus.glb`, and `enemy_dragon.glb` (Sculta → BoneDry interop with animated flapping wings).
-- Loaded in Three.js via `GLTFLoader` + `SkeletonUtils.clone()` + `AnimationMixer` (`src/three/assetLoader.ts`) with full GPU disposal (`disposeScene`) and safe procedural fallbacks.
+All **21 studio-grade `.glb` 3D assets (~1.45 MB total)** live in `public/assets/models/` and are reproducibly generated from pure-Rust headless WASM scripts stored in `tools/generate-assets/generate-all.mjs`:
+- **`sculta` (15 Watertight Stylized 3D Worlds, Towers & Props):** `tower_archer.glb`, `tower_ice.glb`, `tower_cannon.glb`, `tower_lightning.glb`, `castle_keep.glb`, `spawn_portal.glb`, `build_pedestal.glb`, `crystal_shrine.glb`, `bridge_timber.glb`, `skytile_pad.glb`, `island_hub.glb`, `colosseum_arena.glb`, `prop_tree_pine.glb`, `prop_cactus.glb`, `prop_rock.glb`, plus multi-part articulated character/boss/dragon meshes featuring lofted cuirasses, armet helms, tapered bezier-swept horns, diamond blades, embossed kite shields, and ribbed wings.
+- **`bonedry` (6 Multi-Joint Articulated Character & Boss Rigs):** Direct `sculta -> bonedry` interop (`load() | rig_from_parts(...) | joint(...) | pack_clips(...)`) preserving 100% of Sculta's sculpted armor and PBR materials with spine/elbow/knee/jaw/2-segment-wing articulation across `hero_knight.glb` (6 clips: `idle`, `run`, `jump`, `attack`, `hit`, `fall`), `boss_colossus.glb` (5 clips), `enemy_dragon.glb` (2-segment flapping wingbeat + roaring jaw + whipping tail), `enemy_orc.glb`, `enemy_knight.glb`, and `enemy_goblin.glb`.
+- Loaded in Three.js via `GLTFLoader` + `SkeletonUtils.clone()` + `AnimationMixer` (`src/three/assetLoader.ts`) with action-locked one-shot clips, smooth angle interpolation, turn banking, jump squash-and-stretch, full GPU disposal (`disposeScene`), and safe procedural fallbacks.
 
 ---
 
@@ -72,7 +72,7 @@ npm run build
 # 5. Package standalone Windows Portable & Setup .exe (outputs to release/)
 npm run desktop:build
 
-# (Optional) Regenerate all 17 .glb 3D assets if local sculta/ & bonedry/ folders are present
+# (Optional) Regenerate all 21 .glb 3D assets if local sculta/ & bonedry/ folders are present
 npm run assets:generate
 ```
 
@@ -83,7 +83,7 @@ electron/
   build-electron.mjs           # esbuild compiler -> dist-electron/main.cjs & preload.cjs
   dev-desktop.mjs              # Launches Vite + Electron seamlessly on Windows
   build-desktop.mjs            # Compiles Electron + offline Vite (base="./") + Windows .exe via electron-builder
-public/assets/models/          # 17 crafted sculta & bonedry .glb models (~1.1 MB total)
+public/assets/models/          # 21 crafted sculta & bonedry .glb models (~1.45 MB total)
 tools/generate-assets/         # Reproducible sculta (.sculta) & bonedry (.bd) generation pipeline
 src/
   three/
@@ -102,7 +102,7 @@ src/
 ## AI Tools & Credits Disclosure
 In accordance with **Cosmo Hacks 2026 Official Rules**:
 - **Runtime AI:** **None.** StudyFort 3D Desktop uses zero external AI APIs, cloud servers, or API keys at runtime.
-- **3D Authoring Tools:** Local pure-Rust WASM engines `sculta` (procedural 3D CAD/meshes) and `bonedry` (skeletal rigging, cloth physics, and procedural animations) were used to author all 17 `.glb` assets.
+- **3D Authoring Tools:** Local pure-Rust WASM engines `sculta` (procedural 3D CAD/meshes) and `bonedry` (skeletal rigging, cloth physics, and procedural animations) were used to author all 21 `.glb` assets.
 - **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official Cosmo Hacks 2026 build window to help implement the Electron desktop wrapper, Three.js 3D game engines, React/TypeScript HUD, and original Cambridge practice questions. Direction, product design, gameplay choices, verification, and final review were led by the student participant.
 - **Open-Source Libraries:** Electron, electron-builder, React, Vite, TypeScript, Tailwind CSS, Three.js, Lucide Icons, and `@fontsource` (bundled offline *Fredoka*, *Plus Jakarta Sans*, and *JetBrains Mono*).
 

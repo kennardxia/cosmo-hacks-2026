@@ -17,6 +17,8 @@ const buildEnv = {
   ELECTRON: '1',
   ELECTRON_CACHE: path.join(localCache, 'electron'),
   ELECTRON_BUILDER_CACHE: path.join(localCache, 'electron-builder'),
+  APPDATA: path.join(localCache, 'appdata'),
+  LOCALAPPDATA: path.join(localCache, 'localappdata'),
   TEMP: localTmp,
   TMP: localTmp,
 };
