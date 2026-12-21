@@ -672,6 +672,150 @@ rock_b = icosphere(0.48, subdiv=1) | scale(1.15, 0.88, 0.68) | move(0.66, 0.28, 
 rock_c = icosphere(0.32, subdiv=1) | move(-0.56, 0.32, 0.20)
   | mat("rock_c", color=(0.66, 0.64, 0.60), roughness=0.90)
 `,
+
+  // 19) VAULT DEFUSE — Metallic Cyber-Briefcase Chassis with Open Lid, Latches, Handle & 3 Recessed Module Bays
+  vault_briefcase: `
+smooth(32)
+_bay_cut = box(8.2, 4.9, 0.95, at=(0, 0, 1.32))
+lower_shell = box(9.0, 5.7, 1.55, z0=0)
+  | bevel(all, 0.14, segs=1)
+  | cut(_bay_cut)
+  | mat("vc_aluminum", color=(0.62, 0.66, 0.72), metallic=0.72, roughness=0.34)
+
+# Inner dark anodized control deck plate
+deck_plate = box(8.3, 5.0, 0.22, z0=0.82)
+  | mat("vc_deck", color=(0.15, 0.18, 0.23), metallic=0.42, roughness=0.52)
+
+# Module frame dividers & top LED timer bezel housing
+dividers = box(0.14, 3.6, 0.14, at=[(-1.38, -0.52, 1.06), (1.38, -0.52, 1.06)])
+  | add(box(8.1, 0.14, 0.14, at=(0, 1.32, 1.06)))
+  | mat("vc_trim", color=(0.34, 0.38, 0.45), metallic=0.62, roughness=0.38)
+
+timer_housing = box(2.5, 0.84, 0.28, at=(-0.95, 1.92, 1.12))
+  | bevel(all, 0.04, segs=1)
+  | mat("vc_bezel", color=(0.10, 0.12, 0.16), metallic=0.45, roughness=0.42)
+
+# Heavy corner bumper guards + front latches + carry handle
+corners = box(0.65, 0.65, 1.62, at=[(-4.35, -2.72, 0.80), (4.35, -2.72, 0.80), (-4.35, 2.72, 0.80), (4.35, 2.72, 0.80)])
+  | bevel(all, 0.08, segs=1)
+  | mat("vc_bumper", color=(0.24, 0.28, 0.34), metallic=0.55, roughness=0.44)
+
+latches = box(0.72, 0.26, 0.56, at=[(-2.45, -2.92, 0.92), (2.45, -2.92, 0.92)])
+  | bevel(all, 0.04, segs=1)
+  | mat("vc_latch", color=(0.82, 0.85, 0.90), metallic=0.82, roughness=0.24)
+
+handle = box(2.2, 0.24, 0.22, at=(0, -3.32, 0.72))
+  | add(box(0.24, 0.52, 0.22, at=[(-1.0, -3.08, 0.72), (1.0, -3.08, 0.72)]))
+  | bevel(all, 0.04, segs=1)
+  | mat("vc_handle", color=(0.20, 0.23, 0.28), metallic=0.50, roughness=0.48)
+
+# Open hinged upper lid angled cleanly behind the control bay
+_lid_in = box(8.2, 4.9, 0.52, at=(0, 0, -0.22))
+open_lid = box(9.0, 5.7, 0.72)
+  | bevel(all, 0.12, segs=1)
+  | cut(_lid_in)
+  | rot(-72, 0, 0)
+  | move(0, 3.65, 4.05)
+  | mat("vc_lid", color=(0.56, 0.60, 0.66), metallic=0.70, roughness=0.36)
+`,
+
+  // 20) LASER GOLF — Sculpted Floating Oak & Brass Optics Felt Table with Rocky Cliff Underside (Reference Image 2!)
+  golf_table: `
+smooth(30)
+# Layered rocky floating cliff underside beneath the optics table
+rock_under = loft([
+  (-0.55, [(-6.4, -4.0), (6.4, -4.0), (6.4, 4.0), (-6.4, 4.0)]),
+  (-1.85, [(-5.4, -3.2), (5.4, -3.2), (5.4, 3.2), (-5.4, 3.2)]),
+  (-3.35, [(-2.6, -1.6), (2.6, -1.6), (2.6, 1.6), (-2.6, 1.6)]),
+  (-4.20, [(-0.5, -0.3), (0.5, -0.3), (0.5, 0.3), (-0.5, 0.3)])
+], segs=16)
+  | mat("gt_rock", color=(0.56, 0.44, 0.32), roughness=0.94)
+
+# Smooth emerald baize optics playing surface
+felt_bed = box(13.2, 8.2, 0.45, z0=-0.45)
+  | mat("gt_felt", color=(0.20, 0.60, 0.34), roughness=0.84)
+
+# Heavy beveled walnut-oak perimeter cushion rails
+rails = box(14.4, 0.72, 0.92, at=[(0, -4.36, 0.02), (0, 4.36, 0.02)])
+  | add(box(0.72, 8.2, 0.92, at=[(-6.84, 0, 0.02), (6.84, 0, 0.02)]))
+  | bevel(all, 0.08, segs=1)
+  | mat("gt_oak", color=(0.56, 0.35, 0.19), roughness=0.72)
+
+# Gleaming gilded brass corner plates & mid-rail clasps (Reference Image 2!)
+brass_corners = box(1.32, 1.32, 1.00, at=[(-6.64, -4.16, 0.05), (6.64, -4.16, 0.05), (-6.64, 4.16, 0.05), (6.64, 4.16, 0.05)])
+  | bevel(all, 0.06, segs=1)
+  | add(box(0.86, 0.84, 0.98, at=[(0, -4.36, 0.05), (0, 4.36, 0.05)]))
+  | mat("gt_brass", color=(0.90, 0.70, 0.28), metallic=0.82, roughness=0.24)
+`,
+
+  // 21) LASER GOLF CANNON — Gear-Swivel Brass Optics Laser Launcher (Reference Image 2!)
+  golf_cannon: `
+smooth(36)
+swivel_gear = gear(16, module=0.075, h=0.22, bore=0.14, z0=0)
+  | mat("gc_gear", color=(0.86, 0.66, 0.24), metallic=0.84, roughness=0.26)
+
+pedestal = cyl(0.54, 0.24, segs=16, z0=0.20)
+  | bevel(top_rim, 0.04, segs=1)
+  | add(box(0.18, 0.42, 0.62, at=[(-0.34, 0, 0.68), (0.34, 0, 0.68)]) | bevel(all, 0.03, segs=1))
+  | mat("gc_mount", color=(0.76, 0.56, 0.22), metallic=0.80, roughness=0.28)
+
+barrel = revolve([(0.01, 0), (0.30, 0.08), (0.32, 0.46), (0.24, 1.15), (0.28, 1.36), (0.20, 1.38), (0.01, 1.38)], segs=18)
+  | rot(-90, 0, 0)
+  | move(0, -0.24, 0.92)
+  | mat("gc_barrel", color=(0.88, 0.68, 0.26), metallic=0.86, roughness=0.22)
+
+lens_tip = icosphere(0.19, subdiv=2, at=(0, 1.16, 0.92))
+  | mat("gc_lens", color=(1.0, 0.92, 0.46), emissive=(1.0, 0.80, 0.18), emissive_strength=2.2)
+`,
+
+  // 22) SCIENCE ALCHEMY LAB — Sculpted Oak Workbench, Bubbling Cast-Iron Cauldron, Stone Hearth & Glowing Glass Flasks
+  alchemy_desk: `
+smooth(34)
+# Heavy beveled oak alchemy tabletop + sturdy carved corner legs
+table_top = box(10.6, 5.4, 0.46, z0=-0.46)
+  | bevel(all, 0.08, segs=1)
+  | mat("al_oak", color=(0.52, 0.34, 0.19), roughness=0.78)
+
+legs = box(0.56, 0.56, 2.8, at=[(-4.6, -2.1, -1.85), (4.6, -2.1, -1.85), (-4.6, 2.1, -1.85), (4.6, 2.1, -1.85)])
+  | bevel(vertical, 0.06, segs=1)
+  | mat("al_legs", color=(0.42, 0.26, 0.14), roughness=0.84)
+
+# Stone hearth ring + glowing embers under central cauldron
+hearth = pipe(1.68, 1.24, 0.30, segs=12, z0=0)
+  | bevel(top_rim, 0.04, segs=1)
+  | mat("al_hearth", color=(0.54, 0.52, 0.50), roughness=0.88)
+
+embers = icosphere(0.72, subdiv=1) | scale(1.4, 1.4, 0.35) | move(0, 0, 0.16)
+  | mat("al_embers", color=(1.0, 0.46, 0.12), emissive=(1.0, 0.36, 0.06), emissive_strength=2.0)
+
+# Sculpted Cast-Iron Alchemist Cauldron with Flared Rim & Brass Side Rings!
+cauldron = revolve([(0.02, 0), (1.02, 0.12), (1.46, 0.68), (1.50, 1.26), (1.28, 1.62), (1.42, 1.76), (1.14, 1.76), (1.08, 1.38), (0.02, 1.38)], segs=22)
+  | move(0, 0, 0.26)
+  | mat("al_iron", color=(0.20, 0.23, 0.28), metallic=0.78, roughness=0.34)
+
+cauldron_handles = torus(0.28, 0.055, segs=14, rings=6) | rot(0, 90, 0) | move(-1.54, 0, 1.22)
+  | add(torus(0.28, 0.055, segs=14, rings=6) | rot(0, 90, 0) | move(1.54, 0, 1.22))
+  | mat("al_brass", color=(0.90, 0.70, 0.26), metallic=0.82, roughness=0.26)
+
+# 3 Stylized Potion Flasks & Beakers flanking the cauldron
+flask_emerald = revolve([(0.02, 0), (0.58, 0.14), (0.62, 0.54), (0.20, 1.02), (0.22, 1.48), (0.28, 1.56), (0.02, 1.56)], segs=14)
+  | move(-3.45, 0.65, 0)
+  | mat("al_flask_green", color=(0.20, 0.86, 0.56), emissive=(0.10, 0.68, 0.40), emissive_strength=0.95, roughness=0.18)
+
+flask_sapphire = revolve([(0.02, 0), (0.52, 0.12), (0.56, 0.48), (0.18, 0.96), (0.20, 1.36), (0.26, 1.44), (0.02, 1.44)], segs=14)
+  | move(3.55, 0.48, 0)
+  | mat("al_flask_blue", color=(0.24, 0.72, 1.0), emissive=(0.12, 0.56, 0.95), emissive_strength=0.95, roughness=0.18)
+
+flask_amber = revolve([(0.02, 0), (0.44, 0.10), (0.46, 0.44), (0.16, 0.84), (0.18, 1.18), (0.23, 1.24), (0.02, 1.24)], segs=14)
+  | move(-2.45, -1.25, 0)
+  | mat("al_flask_amber", color=(0.98, 0.68, 0.18), emissive=(0.90, 0.50, 0.10), emissive_strength=0.90, roughness=0.18)
+
+# Stacked Leather Grimoire Tome on the Right Edge of Desk
+grimoire = box(1.32, 1.68, 0.34, at=(3.40, -1.25, 0.17))
+  | bevel(all, 0.04, segs=1)
+  | rot(0, 0, -14)
+  | mat("al_book", color=(0.48, 0.22, 0.18), roughness=0.76)
+`,
 };
 
 // ============================================================================

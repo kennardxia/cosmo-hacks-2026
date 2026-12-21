@@ -1,0 +1,14 @@
+Stockfish 19 (Lite Single-Threaded WebAssembly Build) — GNU GPLv3 Notice
+========================================================================
+
+The files `stockfish-19-lite-single.js` and `stockfish-19-lite-single.wasm` in this
+directory are unmodified builds of Stockfish compiled to WebAssembly via `stockfish.js`,
+licensed under the GNU General Public License version 3 (GPLv3).
+
+They are executed strictly as an isolated, unmodified Web Worker module for offline
+chess move calculation and post-game analysis inside StudyFort 3D Desktop.
+
+Upstream Source Code & License:
+- Stockfish Engine (Official C++ Source): https://github.com/official-stockfish/Stockfish
+- stockfish.js (WebAssembly Port):       https://github.com/nmrugg/stockfish.js
+- Full GNU GPLv3 License Text:           https://www.gnu.org/licenses/gpl-3.0.txt

@@ -215,6 +215,55 @@ class SoundEngine {
       this.note(n, 0.28, { type: 'sine', gain: 0.11, delay: idx * 0.12, cutoff: 1200 })
     );
   }
+
+  /** Crisp wooden board tap for Chess move */
+  chessMove() {
+    this.note(260, 0.055, { type: 'triangle', gain: 0.12, endFreq: 160, cutoff: 950, attack: 0.004 });
+    this.note(420, 0.04, { type: 'sine', gain: 0.06, delay: 0.012, endFreq: 280, cutoff: 1400, attack: 0.004 });
+  }
+
+  /** Deeper resonant tap for Chess capture / check */
+  chessCapture() {
+    this.note(210, 0.09, { type: 'triangle', gain: 0.16, endFreq: 95, cutoff: 760, attack: 0.004 });
+    this.note(520, 0.07, { type: 'sine', gain: 0.08, delay: 0.018, endFreq: 310, cutoff: 1600 });
+  }
+
+  /** Soft ceramic tile flip for Wordle */
+  tileFlip(idx = 0) {
+    this.note(440 + idx * 48, 0.07, { type: 'sine', gain: 0.075, endFreq: 520 + idx * 55, cutoff: 2600 });
+  }
+
+  /** Crisp mechanical switch / wire snip for Vault Defuse */
+  wireCut() {
+    this.note(980, 0.055, { type: 'triangle', gain: 0.1, endFreq: 420, cutoff: 2600, attack: 0.003 });
+    this.note(620, 0.07, { type: 'sine', gain: 0.07, delay: 0.03, endFreq: 310, cutoff: 1800 });
+  }
+
+  /** Bright sci-fi harmonic bounce for Laser Golf */
+  laserFire() {
+    this.note(740, 0.16, { type: 'sine', gain: 0.11, endFreq: 1280, cutoff: 3400 });
+    this.note(520, 0.14, { type: 'triangle', gain: 0.07, delay: 0.025, endFreq: 940, cutoff: 2800 });
+  }
+
+  /** Soft sparkling mirror ricochet */
+  ricochet(bounceIdx = 0) {
+    const f = 660 + Math.min(bounceIdx, 5) * 140;
+    this.note(f, 0.11, { type: 'sine', gain: 0.1, endFreq: f * 1.18, cutoff: 3400 });
+  }
+
+  /** Liquid cauldron bubble pop for Science Alchemy */
+  bubble() {
+    this.note(310, 0.085, { type: 'sine', gain: 0.09, endFreq: 640, cutoff: 2200, attack: 0.006 });
+    this.note(480, 0.07, { type: 'sine', gain: 0.06, delay: 0.045, endFreq: 860, cutoff: 2600 });
+  }
+
+  /** Magical warm arpeggio when discovering a new Science Alchemy item */
+  alchemyDiscover() {
+    const chord = [523.25, 659.25, 783.99, 987.77, 1046.5];
+    chord.forEach((f, i) =>
+      this.note(f, 0.24, { type: i % 2 === 0 ? 'sine' : 'triangle', gain: 0.1, delay: i * 0.065, cutoff: 3600 })
+    );
+  }
 }
 
 export const sfx = new SoundEngine();
