@@ -6,7 +6,7 @@ import type {
   Question,
   QuestionStat,
 } from '../types';
-import { normalizeYearTier } from '../config/subjects';
+import { normalizeGrade, normalizeYearTier } from '../config/subjects';
 import { HERO_SKIN_MAP } from '../config/skins';
 
 const STORAGE_KEY = 'studyfort_save_v4';
@@ -53,6 +53,7 @@ export function createDefaultProgress(): PlayerProgress {
     unlockedSkins: ['knight'],
     equippedSkin: 'knight',
     muted: false,
+    volume: 0.72,
     questionStats: {},
     recentSessions: [],
     lastUpdated: Date.now(),
@@ -175,6 +176,26 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
     unlockedSkins,
     equippedSkin,
     muted: Boolean(p.muted),
+    volume:
+      typeof p.volume === 'number' && Number.isFinite(p.volume)
+        ? Math.max(0, Math.min(1, p.volume))
+        : 0.72,
+    lastPlayed:
+      p.lastPlayed && typeof p.lastPlayed === 'object'
+        ? {
+            subject: ['english', 'math', 'science', 'cs'].includes(
+              String((p.lastPlayed as Record<string, unknown>).subject)
+            )
+              ? ((p.lastPlayed as Record<string, unknown>).subject as PlayerProgress['lastPlayed'] extends infer T
+                  ? T extends { subject: infer S }
+                    ? S
+                    : never
+                  : never)
+              : 'math',
+            grade: normalizeGrade((p.lastPlayed as Record<string, unknown>).grade),
+            game: normalizeGameId(String((p.lastPlayed as Record<string, unknown>).game ?? 'td-3d')),
+          }
+        : undefined,
     questionStats,
     recentSessions,
     lastUpdated: Number(p.lastUpdated) || Date.now(),
@@ -438,6 +459,11 @@ export function recordSession(
         : progress.bossRaidBestScore,
     bossRaidDefeated,
     recentSessions: [session, ...progress.recentSessions].slice(0, MAX_RECENT_SESSIONS),
+    lastPlayed: {
+      subject: session.subject,
+      grade: session.grade ?? normalizeGrade(session.yearTier),
+      game: session.game,
+    },
     lastUpdated: Date.now(),
   };
 }

@@ -1,4 +1,4 @@
-import type { PlayerProgress, Question, SubjectId, YearTierId } from '../types';
+import type { GradeId, PlayerProgress, Question, SubjectId, YearTierId } from '../types';
 import { generateProceduralQuestion } from '../data/procedural';
 
 export interface ShuffledQuestion {
@@ -37,35 +37,35 @@ export function shuffleQuestionOptions(
 
 /**
  * Shuffled-Bag Randomizer:
- * - Never starts deterministically at Question #1!
- * - Cycles through a full Fisher-Yates shuffled bag before repeating any question.
- * - Mixes in fresh procedural Cambridge Math & CS questions (~28% chance when not Weak-Spot-only).
- * - Prioritises Weak Spots cleanly when preferWeakSpot is true or on weighted draws.
+ * - True Fisher-Yates bag with no-repeat boundary protection.
+ * - Mixes fresh grade-specific procedural Cambridge questions across ALL 4 subjects (~40% mix)
+ *   for virtually endless variety alongside curated Cambridge questions.
+ * - Prioritises Weak Spots cleanly until answered right twice in a row.
  */
 export class RandomQuestionDeck {
   private pool: Question[];
   private subject: SubjectId;
-  private yearTier: YearTierId;
+  private targetLevel: YearTierId | GradeId;
   private weakSpotOnly: boolean;
   private bag: Question[] = [];
   private lastId: string | null = null;
+  private recentTexts = new Set<string>();
 
   constructor(
     pool: Question[],
     subject: SubjectId,
-    yearTier: YearTierId,
+    yearTierOrGrade: YearTierId | GradeId,
     weakSpotOnly = false
   ) {
     this.pool = pool;
     this.subject = subject;
-    this.yearTier = yearTier;
+    this.targetLevel = yearTierOrGrade;
     this.weakSpotOnly = weakSpotOnly;
     this.refillBag();
   }
 
   private refillBag() {
     this.bag = fisherYatesShuffle(this.pool);
-    // Prevent boundary repeat when refilling
     if (this.bag.length > 1 && this.bag[this.bag.length - 1].id === this.lastId) {
       const swapIdx = Math.floor(Math.random() * (this.bag.length - 1));
       [this.bag[this.bag.length - 1], this.bag[swapIdx]] = [
@@ -90,42 +90,24 @@ export class RandomQuestionDeck {
       return shuffleQuestionOptions(pick, progress);
     }
 
-    // Mix in fresh procedural Cambridge questions for Math & CS for endless variety
-    if (!this.weakSpotOnly && !preferWeakSpot && Math.random() < 0.28) {
-      const proc = generateProceduralQuestion(this.subject, this.yearTier);
-      if (proc) {
-        this.lastId = proc.id;
-        return shuffleQuestionOptions(proc, progress);
+    // Mix fresh procedural Cambridge questions across all 4 subjects (~38% chance)
+    if (!this.weakSpotOnly && !preferWeakSpot && Math.random() < 0.38) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const proc = generateProceduralQuestion(this.subject, this.targetLevel);
+        if (proc && !this.recentTexts.has(proc.question)) {
+          this.recentTexts.add(proc.question);
+          if (this.recentTexts.size > 40) this.recentTexts.clear();
+          this.lastId = proc.id;
+          return shuffleQuestionOptions(proc, progress);
+        }
       }
     }
 
     if (this.bag.length === 0) {
       this.refillBag();
     }
-
-    let drawn = this.bag.pop()!;
-    if (drawn.id === this.lastId && this.bag.length > 0) {
-      const alt = this.bag.pop()!;
-      this.bag.unshift(drawn);
-      drawn = alt;
-    }
-    this.lastId = drawn.id;
-    return shuffleQuestionOptions(drawn, progress);
+    const chosen = this.bag.pop()!;
+    this.lastId = chosen.id;
+    return shuffleQuestionOptions(chosen, progress);
   }
-}
-
-export function pickNextQuestion(
-  pool: Question[],
-  progress: PlayerProgress,
-  recentIds: string[],
-  preferWeakSpot = false
-): ShuffledQuestion {
-  const avoidSet = new Set(recentIds.slice(-Math.min(6, Math.max(0, pool.length - 1))));
-  const fresh = pool.filter((q) => !avoidSet.has(q.id));
-  const candidates = fresh.length > 0 ? fresh : pool;
-  const weak = candidates.filter((q) => progress.questionStats[q.id]?.isWeakSpot);
-  const bucket =
-    weak.length > 0 && (preferWeakSpot || Math.random() < 0.4) ? weak : candidates;
-  const chosen = bucket[Math.floor(Math.random() * bucket.length)];
-  return shuffleQuestionOptions(chosen, progress);
 }

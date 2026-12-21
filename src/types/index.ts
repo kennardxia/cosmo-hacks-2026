@@ -2,6 +2,8 @@ export type SubjectId = 'english' | 'math' | 'science' | 'cs';
 
 export type YearTierId = 'y7-9' | 'y10-11' | 'y12-13';
 
+export type GradeId = 7 | 8 | 9 | 10 | 11 | 12 | 13;
+
 export type GameModeId = 'td-3d' | 'skytiles-3d' | 'bossraid-3d';
 
 export type HeroSkinId =
@@ -13,6 +15,7 @@ export type HeroSkinId =
   | 'dragonrider';
 
 export type AppView =
+  | 'home'
   | 'hub'
   | 'td-3d'
   | 'skytiles-3d'
@@ -25,6 +28,7 @@ export interface Question {
   id: string;
   subject: SubjectId;
   yearTier: YearTierId;
+  grade?: GradeId;
   topic: string;
   difficulty: 1 | 2 | 3;
   question: string;
@@ -47,6 +51,7 @@ export interface GameSessionResult {
   game: GameModeId;
   subject: SubjectId;
   yearTier: YearTierId;
+  grade?: GradeId;
   deckTitle: string;
   weakSpotOnly: boolean;
   victory: boolean;
@@ -72,6 +77,12 @@ export interface GameSessionResult {
   timestamp: number;
 }
 
+export interface LastPlayedRef {
+  subject: SubjectId;
+  grade: GradeId;
+  game: GameModeId;
+}
+
 export interface PlayerProgress {
   version: 4;
   xp: number;
@@ -92,6 +103,8 @@ export interface PlayerProgress {
   unlockedSkins: HeroSkinId[];
   equippedSkin: HeroSkinId;
   muted: boolean;
+  volume: number;
+  lastPlayed?: LastPlayedRef;
   questionStats: Record<string, QuestionStat>;
   recentSessions: GameSessionResult[];
   lastUpdated: number;
@@ -99,6 +112,7 @@ export interface PlayerProgress {
 
 export interface ActiveSelection {
   subject: SubjectId;
+  grade: GradeId;
   yearTier: YearTierId;
   weakSpotOnly: boolean;
 }

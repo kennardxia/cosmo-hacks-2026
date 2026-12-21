@@ -1,4 +1,4 @@
-import type { SubjectId, YearTierId } from '../types';
+import type { GradeId, SubjectId, YearTierId } from '../types';
 
 export interface SyllabusRef {
   code: string;
@@ -14,9 +14,12 @@ export interface SubjectMeta {
   tagline: string;
   accentHex: string;
   accentNum: number;
+  pillBgClass: string;
+  pillTextClass: string;
+  borderActiveClass: string;
+  barClass: string;
   badgeClass: string;
   activeCardClass: string;
-  barClass: string;
   bossName: string;
   bossTitle: string;
   bossPrimaryNum: number;
@@ -24,53 +27,21 @@ export interface SubjectMeta {
   syllabuses: Record<YearTierId, SyllabusRef>;
 }
 
-// High-contrast 3D Game Studio Palette — ZERO purple AI-slop!
+// Clean Tactile Warm Light Accents: Math Blue, Science Emerald, English Amber, CS Indigo
 export const SUBJECTS: SubjectMeta[] = [
-  {
-    id: 'english',
-    name: 'English',
-    shortName: 'ENG',
-    tagline: 'Rhetoric, linguistics, craft & reading mastery',
-    accentHex: '#EF5B3B',
-    accentNum: 0xef5b3b,
-    badgeClass: 'bg-[#EF5B3B]/20 text-[#FF9B85] border-[#EF5B3B]/45',
-    activeCardClass: 'bg-[#EF5B3B]/20 border-[#EF5B3B] shadow-[0_0_24px_rgba(239,91,59,0.28)]',
-    barClass: 'bg-[#EF5B3B]',
-    bossName: 'Quill Warden',
-    bossTitle: 'Colossus of Ancient Rhetoric',
-    bossPrimaryNum: 0xd9483b,
-    bossSecondaryNum: 0xf5b731,
-    syllabuses: {
-      'y7-9': {
-        code: '0861',
-        pathway: 'Cambridge Lower Secondary English (Stages 7–9)',
-        coursebook: "Cambridge Lower Secondary English Learner's Books 7–9 (CUP)",
-        keyTopics: ['Figurative Language', 'Implicit Meaning', 'Register & Audience', 'Clauses & Punctuation'],
-      },
-      'y10-11': {
-        code: '0500',
-        pathway: 'Cambridge IGCSE First Language English',
-        coursebook: 'Cambridge IGCSE First Language English Coursebook (Marian Cox, CUP)',
-        keyTopics: ["Writer's Effect", 'Summary Precision', 'Directed & Discursive Writing', 'Tone & Bias'],
-      },
-      'y12-13': {
-        code: '9093',
-        pathway: 'Cambridge International AS & A Level English Language',
-        coursebook: 'Cambridge International AS & A Level English Language Coursebook (Gould & Rankin, CUP)',
-        keyTopics: ['Language Change', 'Child Language Acquisition', 'English in the World', 'Language & the Self'],
-      },
-    },
-  },
   {
     id: 'math',
     name: 'Mathematics',
-    shortName: 'MATH',
-    tagline: 'Algebra, geometry, calculus, stats & procedural drills',
-    accentHex: '#F5B731',
-    accentNum: 0xf5b731,
-    badgeClass: 'bg-[#F5B731]/20 text-[#FFD97D] border-[#F5B731]/45',
-    activeCardClass: 'bg-[#F5B731]/20 border-[#F5B731] shadow-[0_0_24px_rgba(245,183,49,0.28)]',
-    barClass: 'bg-[#F5B731]',
+    shortName: 'Math',
+    tagline: 'Algebra, geometry, calculus & statistics',
+    accentHex: '#2563EB',
+    accentNum: 0x2563eb,
+    pillBgClass: 'bg-blue-50',
+    pillTextClass: 'text-blue-700',
+    borderActiveClass: 'border-blue-600 ring-2 ring-blue-100',
+    barClass: 'bg-blue-600',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    activeCardClass: 'bg-white border-blue-600 ring-2 ring-blue-100',
     bossName: 'Brass Automaton',
     bossTitle: 'Titan of Theorems',
     bossPrimaryNum: 0xd98a1c,
@@ -78,34 +49,37 @@ export const SUBJECTS: SubjectMeta[] = [
     syllabuses: {
       'y7-9': {
         code: '0862',
-        pathway: 'Cambridge Lower Secondary Mathematics (Stages 7–9)',
-        coursebook: "Cambridge Lower Secondary Mathematics Learner's Books 7–9 (Byrd, Byrd & Pearce, CUP)",
-        keyTopics: ['Indices & Standard Form', 'Linear Equations', 'Pythagoras & Prisms', 'Statistics & Probability'],
+        pathway: 'Cambridge Lower Secondary Mathematics',
+        coursebook: "Cambridge Lower Secondary Mathematics Learner's Books 7–9 (CUP)",
+        keyTopics: ['Integers & Fractions', 'Linear Graphs', 'Pythagoras & Quadratics', 'Probability'],
       },
       'y10-11': {
         code: '0580',
-        pathway: 'Cambridge IGCSE Mathematics (Core & Extended)',
-        coursebook: 'Cambridge IGCSE Mathematics Core & Extended Coursebook (Morrison & Hamshaw, CUP)',
-        keyTopics: ['Quadratics & Discriminant', 'Trigonometry & Bearings', 'Circle Theorems & Vectors', 'Functions & Surds'],
+        pathway: 'Cambridge IGCSE Mathematics',
+        coursebook: 'Cambridge IGCSE Mathematics Core & Extended (Morrison & Hamshaw, CUP)',
+        keyTopics: ['Quadratics & Functions', 'Trigonometry', 'Circle Theorems & Vectors', 'Surds & Indices'],
       },
       'y12-13': {
         code: '9709',
-        pathway: 'Cambridge International AS & A Level Mathematics',
-        coursebook: 'Cambridge International AS & A Level Mathematics Coursebooks (Pemberton & Gilbey, CUP)',
-        keyTopics: ['Differentiation & Integration (P1/P3)', 'Series & Complex Numbers', 'Kinematics (M1)', 'Probability (S1)'],
+        pathway: 'Cambridge AS & A Level Mathematics',
+        coursebook: 'Cambridge International AS & A Level Mathematics (Pemberton & Gilbey, CUP)',
+        keyTopics: ['Differentiation & Integration', 'Logarithms & Series', 'Kinematics (M1)', 'Probability (S1)'],
       },
     },
   },
   {
     id: 'science',
     name: 'Science',
-    shortName: 'SCI',
-    tagline: 'Biology, chemistry, physics & Earth sciences',
-    accentHex: '#22C55E',
-    accentNum: 0x22c55e,
-    badgeClass: 'bg-[#22C55E]/20 text-[#86EFAC] border-[#22C55E]/45',
-    activeCardClass: 'bg-[#22C55E]/20 border-[#22C55E] shadow-[0_0_24px_rgba(34,197,94,0.28)]',
-    barClass: 'bg-[#22C55E]',
+    shortName: 'Science',
+    tagline: 'Biology, chemistry & physics',
+    accentHex: '#10B981',
+    accentNum: 0x10b981,
+    pillBgClass: 'bg-emerald-50',
+    pillTextClass: 'text-emerald-700',
+    borderActiveClass: 'border-emerald-600 ring-2 ring-emerald-100',
+    barClass: 'bg-emerald-600',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    activeCardClass: 'bg-white border-emerald-600 ring-2 ring-emerald-100',
     bossName: 'Alchemist Titan',
     bossTitle: 'Sovereign of Elements',
     bossPrimaryNum: 0x15803d,
@@ -113,67 +87,150 @@ export const SUBJECTS: SubjectMeta[] = [
     syllabuses: {
       'y7-9': {
         code: '0893',
-        pathway: 'Cambridge Lower Secondary Science (Stages 7–9)',
+        pathway: 'Cambridge Lower Secondary Science',
         coursebook: "Cambridge Lower Secondary Science Learner's Books 7–9 (Mary Jones et al., CUP)",
-        keyTopics: ['Cells & Respiration', 'Atomic Models & Neutralisation', 'Forces, Pressure & Waves', 'Circuits & Earth'],
+        keyTopics: ['Cells & Organelles', 'Periodic Table & Acids', 'Forces, Pressure & Circuits', 'Rates of Reaction'],
       },
       'y10-11': {
         code: '0610/0620/0625',
         pathway: 'Cambridge IGCSE Biology, Chemistry & Physics',
-        coursebook: 'Cambridge IGCSE Biology, Chemistry & Physics Coursebooks (Jones, Harwood & Sang, CUP)',
-        keyTopics: ['Enzymes, Osmosis & Genetics', 'Moles, Electrolysis & Halogens', 'Kinematics, Circuits & Nuclear'],
+        coursebook: 'Cambridge IGCSE Biology, Chemistry & Physics Coursebooks (CUP)',
+        keyTopics: ['Enzymes & Genetics', 'Moles & Electrolysis', 'Waves, Energy & Circuits', 'Nuclear Physics'],
       },
       'y12-13': {
         code: '9700/9701/9702',
-        pathway: 'Cambridge International AS & A Level Sciences',
-        coursebook: 'Cambridge International AS & A Level Biology, Chemistry & Physics Coursebooks (CUP)',
-        keyTopics: ['DNA, PCR & Calvin Cycle (9700)', 'VSEPR, ΔG & Aromatics (9701)', 'Fields, Young Modulus & Quantum (9702)'],
+        pathway: 'Cambridge AS & A Level Sciences',
+        coursebook: 'Cambridge International AS & A Level Science Coursebooks (CUP)',
+        keyTopics: ['DNA & Calvin Cycle', 'VSEPR & Thermodynamics', 'Quantum & Fields', 'Organic Synthesis'],
+      },
+    },
+  },
+  {
+    id: 'english',
+    name: 'English',
+    shortName: 'English',
+    tagline: 'Rhetoric, grammar, literature & linguistics',
+    accentHex: '#D97706',
+    accentNum: 0xd97706,
+    pillBgClass: 'bg-amber-50',
+    pillTextClass: 'text-amber-800',
+    borderActiveClass: 'border-amber-500 ring-2 ring-amber-100',
+    barClass: 'bg-amber-500',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    activeCardClass: 'bg-white border-amber-500 ring-2 ring-amber-100',
+    bossName: 'Quill Warden',
+    bossTitle: 'Colossus of Rhetoric',
+    bossPrimaryNum: 0xd9483b,
+    bossSecondaryNum: 0xf5b731,
+    syllabuses: {
+      'y7-9': {
+        code: '0861',
+        pathway: 'Cambridge Lower Secondary English',
+        coursebook: "Cambridge Lower Secondary English Learner's Books 7–9 (CUP)",
+        keyTopics: ['Parts of Speech & Clauses', 'Persuasive Craft', 'Figurative Devices', 'Register & Audience'],
+      },
+      'y10-11': {
+        code: '0500',
+        pathway: 'Cambridge IGCSE First Language English',
+        coursebook: 'Cambridge IGCSE First Language English (Marian Cox, CUP)',
+        keyTopics: ["Writer's Effect", 'Summary Precision', 'Tone & Implicit Meaning', 'Discursive Craft'],
+      },
+      'y12-13': {
+        code: '9093',
+        pathway: 'Cambridge AS & A Level English Language',
+        coursebook: 'Cambridge AS & A Level English Language (Gould & Rankin, CUP)',
+        keyTopics: ['Pragmatics & Grice', 'Language Change', 'Child Language Acquisition', 'World Englishes'],
       },
     },
   },
   {
     id: 'cs',
     name: 'Computer Science',
-    shortName: 'CS',
-    tagline: 'Binary, networks, algorithms, logic & procedural drills',
-    accentHex: '#38BDF8',
-    accentNum: 0x38bdf8,
-    badgeClass: 'bg-[#38BDF8]/20 text-[#7DD3FC] border-[#38BDF8]/45',
-    activeCardClass: 'bg-[#38BDF8]/20 border-[#38BDF8] shadow-[0_0_24px_rgba(56,189,248,0.28)]',
-    barClass: 'bg-[#38BDF8]',
+    shortName: 'CompSci',
+    tagline: 'Binary, logic, algorithms & architecture',
+    accentHex: '#4F46E5',
+    accentNum: 0x4f46e5,
+    pillBgClass: 'bg-indigo-50',
+    pillTextClass: 'text-indigo-700',
+    borderActiveClass: 'border-indigo-600 ring-2 ring-indigo-100',
+    barClass: 'bg-indigo-600',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    activeCardClass: 'bg-white border-indigo-600 ring-2 ring-indigo-100',
     bossName: 'Logic Colossus',
     bossTitle: 'Guardian of the Kernel',
-    bossPrimaryNum: 0x0284c7,
-    bossSecondaryNum: 0x22d3ee,
+    bossPrimaryNum: 0x3730a3,
+    bossSecondaryNum: 0x38bdf8,
     syllabuses: {
       'y7-9': {
         code: '0860',
-        pathway: 'Cambridge Lower Secondary Computing (Stages 7–9)',
-        coursebook: "Cambridge Lower Secondary Computing Learner's Books 7–9 (Ellis & Lawrey, CUP)",
-        keyTopics: ['Decomposition & Flowcharts', 'Binary & Logic Gates', 'Search, Loops & Validation', 'Networks & Ciphers'],
+        pathway: 'Cambridge Lower Secondary Computing',
+        coursebook: "Cambridge Lower Secondary Computing Learner's Books 7–9 (CUP)",
+        keyTopics: ['Binary & Data', 'Logic Gates', 'Flowcharts & Trace Tables', 'Networks & Safety'],
       },
       'y10-11': {
         code: '0478',
         pathway: 'Cambridge IGCSE Computer Science',
-        coursebook: 'Cambridge IGCSE & O Level Computer Science Coursebook (Lawrey & Ellis, CUP)',
-        keyTopics: ['Hex, Parity & Two’s Complement', 'Von Neumann CPU & Cache', 'Cybersecurity & SQL', 'Sorting & Logic'],
+        coursebook: 'Cambridge IGCSE & O Level Computer Science (Lawrey & Ellis, CUP)',
+        keyTopics: ['Hex, Parity & Two’s Complement', 'Von Neumann CPU', 'Cybersecurity & SQL', 'Sorting & Logic'],
       },
       'y12-13': {
         code: '9618',
-        pathway: 'Cambridge International AS & A Level Computer Science',
-        coursebook: 'Cambridge International AS & A Level Computer Science Coursebook (Langfield & Duddell, CUP)',
-        keyTopics: ['TCP/IP, ACID & 3NF', 'De Morgan, Half Adder & RPN', 'Hash Tables, Trees & Big-O', 'OOP, OS & AI'],
+        pathway: 'Cambridge AS & A Level Computer Science',
+        coursebook: 'Cambridge AS & A Level Computer Science (Langfield & Duddell, CUP)',
+        keyTopics: ['TCP/IP, ACID & 3NF', 'De Morgan & RPN', 'Trees, Hashing & Big-O', 'OOP, OS & AI'],
       },
     },
   },
 ];
 
 export const SUBJECT_MAP: Record<SubjectId, SubjectMeta> = {
-  english: SUBJECTS[0],
-  math: SUBJECTS[1],
-  science: SUBJECTS[2],
+  math: SUBJECTS[0],
+  science: SUBJECTS[1],
+  english: SUBJECTS[2],
   cs: SUBJECTS[3],
 };
+
+export interface GradeMeta {
+  id: GradeId;
+  label: string;
+  shortLabel: string;
+  stageLabel: string;
+  tier: YearTierId;
+  difficultyFocus: 1 | 2 | 3;
+}
+
+export const GRADES: GradeMeta[] = [
+  { id: 7, label: 'Year 7', shortLabel: 'Y7', stageLabel: 'Cambridge Stage 7', tier: 'y7-9', difficultyFocus: 1 },
+  { id: 8, label: 'Year 8', shortLabel: 'Y8', stageLabel: 'Cambridge Stage 8', tier: 'y7-9', difficultyFocus: 2 },
+  { id: 9, label: 'Year 9', shortLabel: 'Y9', stageLabel: 'Cambridge Stage 9', tier: 'y7-9', difficultyFocus: 3 },
+  { id: 10, label: 'Year 10', shortLabel: 'Y10', stageLabel: 'IGCSE Core & Found.', tier: 'y10-11', difficultyFocus: 1 },
+  { id: 11, label: 'Year 11', shortLabel: 'Y11', stageLabel: 'IGCSE Extended', tier: 'y10-11', difficultyFocus: 3 },
+  { id: 12, label: 'Year 12', shortLabel: 'Y12', stageLabel: 'Cambridge AS Level', tier: 'y12-13', difficultyFocus: 1 },
+  { id: 13, label: 'Year 13', shortLabel: 'Y13', stageLabel: 'Cambridge A Level', tier: 'y12-13', difficultyFocus: 3 },
+];
+
+export const GRADE_MAP: Record<GradeId, GradeMeta> = {
+  7: GRADES[0],
+  8: GRADES[1],
+  9: GRADES[2],
+  10: GRADES[3],
+  11: GRADES[4],
+  12: GRADES[5],
+  13: GRADES[6],
+};
+
+export function gradeToTier(grade: GradeId): YearTierId {
+  return GRADE_MAP[grade].tier;
+}
+
+export function normalizeGrade(raw: unknown): GradeId {
+  const n = Number(raw);
+  if (n >= 7 && n <= 13 && Number.isInteger(n)) return n as GradeId;
+  if (raw === 'y7-9') return 9;
+  if (raw === 'y10-11') return 10;
+  if (raw === 'y12-13') return 12;
+  return 9;
+}
 
 export interface YearTierMeta {
   id: YearTierId;
@@ -221,7 +278,7 @@ export function normalizeYearTier(raw: string | undefined): YearTierId {
   if (raw === 'y7-9' || raw === '6-8' || raw === 'middle') return 'y7-9';
   if (raw === 'y10-11' || raw === '9-10' || raw === 'high') return 'y10-11';
   if (raw === 'y12-13' || raw === '11-12' || raw === 'college') return 'y12-13';
-  return 'y10-11';
+  return 'y7-9';
 }
 
 export interface RankInfo {
