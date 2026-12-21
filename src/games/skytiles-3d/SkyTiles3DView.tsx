@@ -10,8 +10,8 @@ import {
   Play,
   Users,
 } from 'lucide-react';
-import type { GameSessionResult, PlayerProgress, Question, SubjectId, YearTierId } from '../../types';
-import { SUBJECT_MAP, YEAR_TIER_MAP } from '../../config/subjects';
+import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
+import { GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { CrestShieldIcon, DashSkillSvg, FrostTowerSvg } from '../../components/GameIcons';
 import {
@@ -24,7 +24,7 @@ import {
 
 interface SkyTiles3DViewProps {
   subject: SubjectId;
-  yearTier: YearTierId;
+  grade: GradeId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -41,7 +41,7 @@ interface SkyTiles3DViewProps {
 
 export function SkyTiles3DView({
   subject,
-  yearTier,
+  grade,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -52,11 +52,13 @@ export function SkyTiles3DView({
 }: SkyTiles3DViewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<SkyTiles3DEngine | null>(null);
-  const deckRef = useRef(new RandomQuestionDeck(pool, subject, yearTier, weakSpotOnly));
+  const deckRef = useRef(new RandomQuestionDeck(pool, subject, grade, weakSpotOnly));
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
   const [snap, setSnap] = useState<SkyTilesHudSnap | null>(null);
+  const gradeMeta = GRADE_MAP[grade];
+  const subj = SUBJECT_MAP[subject];
 
   const statsRef = useRef({
     answered: 0,
@@ -101,7 +103,8 @@ export function SkyTiles3DView({
         id: `sky3d_${Date.now().toString(36)}`,
         game: 'skytiles-3d',
         subject,
-        yearTier,
+        yearTier: gradeMeta.tier,
+        grade,
         deckTitle,
         weakSpotOnly,
         victory: summary.victory,
@@ -119,7 +122,7 @@ export function SkyTiles3DView({
         timestamp: Date.now(),
       });
     },
-    [deckTitle, onComplete, subject, weakSpotOnly, yearTier]
+    [deckTitle, grade, gradeMeta.tier, onComplete, subject, weakSpotOnly]
   );
 
   useEffect(() => {
@@ -141,101 +144,115 @@ export function SkyTiles3DView({
     };
   }, [handleFinish, handleRoundResolved, weakSpotOnly]);
 
-  const sylCode = SUBJECT_MAP[subject].syllabuses[yearTier].code;
-  const pathwayLabel = YEAR_TIER_MAP[yearTier].pathwayName.toUpperCase();
-  const subjShort = SUBJECT_MAP[subject].shortName.toUpperCase();
   const timerPct = snap ? Math.max(0, Math.min(100, (snap.timeLeft / snap.maxTime) * 100)) : 100;
 
   return (
-    <div className="relative h-[calc(100vh-48px)] w-full overflow-hidden">
-      {/* FULL-VIEWPORT 3D 4×4 SKYTILES ARENA */}
+    <div className="relative h-[calc(100vh-54px)] w-full overflow-hidden">
+      {/* FULL-VIEWPORT 3D 4×4 TILE DROP ARENA */}
       <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* TOP CONTROLS: LEFT BACK BUTTON + RIGHT ALIVE & PAUSE */}
-      <div className="pointer-events-none absolute inset-x-3.5 top-3 flex items-start justify-between gap-2">
+      {/* TOP LEFT BACK + RIGHT ALIVE & PAUSE */}
+      <div className="pointer-events-none absolute inset-x-4 top-3.5 flex items-start justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
-          className="pointer-events-auto fantasy-panel btn-game inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-100 hover:border-[#F5C451] cursor-pointer"
+          className="pointer-events-auto hud-light btn-tactile inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Hub
+          Back to Play
         </button>
 
         <div className="pointer-events-auto flex items-center gap-2">
           {snap && (
-            <div className="fantasy-panel inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 tabular-nums text-xs font-extrabold text-sky-200">
-              <Users className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <div className="hud-light inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 tabular-nums text-xs font-extrabold text-slate-800">
+              <Users className="h-3.5 w-3.5 text-blue-600" />
               {snap.aliveCount}/{snap.totalContestants} Alive
             </div>
           )}
           <button
             type="button"
             onClick={() => engineRef.current?.togglePause()}
-            className="fantasy-panel btn-game rounded-xl p-2 text-slate-100 hover:border-[#F5C451] cursor-pointer"
+            className="hud-light btn-tactile rounded-xl p-2 text-slate-700 hover:bg-white cursor-pointer"
             title="Pause (P)"
           >
             {snap?.paused ? (
-              <Play className="h-3.5 w-3.5 text-emerald-400" />
+              <Play className="h-4 w-4 fill-emerald-600 text-emerald-600" />
             ) : (
-              <Pause className="h-3.5 w-3.5" />
+              <Pause className="h-4 w-4" />
             )}
           </button>
         </div>
       </div>
 
-      {/* TOP-CENTER ORNATE GOLDEN-FRAMED QUESTION PLAQUE (Matches Reference Image 2!) */}
+      {/* TOP-CENTER CRISP WHITE TACTILE QUESTION CARD */}
       {snap && (
-        <div className="pointer-events-none absolute top-4 left-1/2 w-[92%] max-w-[680px] -translate-x-1/2">
-          <div className="pointer-events-auto fantasy-plaque relative rounded-2xl px-4 pt-5 pb-5">
-            {/* Ornamental Golden Corner Flourishes */}
-            <span className="pointer-events-none absolute top-1 left-1 h-3 w-3 border-t-2 border-l-2 border-[#FCE38A]" />
-            <span className="pointer-events-none absolute top-1 right-1 h-3 w-3 border-t-2 border-r-2 border-[#FCE38A]" />
-            <span className="pointer-events-none absolute bottom-1 left-1 h-3 w-3 border-b-2 border-l-2 border-[#FCE38A]" />
-            <span className="pointer-events-none absolute bottom-1 right-1 h-3 w-3 border-b-2 border-r-2 border-[#FCE38A]" />
-
-            {/* Crown Ribbon Pill Resting on Top Border */}
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#F5C451] bg-[#162C35] px-4 py-0.5 tabular-nums text-[10px] font-extrabold tracking-wide text-[#FCE38A] shadow-md">
-              {pathwayLabel} {subjShort} {sylCode} · ROUND {snap.round}/{snap.totalRounds} · SKYTILES 3D
+        <div className="pointer-events-none absolute top-3.5 left-1/2 w-[92%] max-w-[660px] -translate-x-1/2">
+          <div className="pointer-events-auto hud-light relative rounded-3xl px-5 pt-4 pb-5">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${subj.pillBgClass} ${subj.pillTextClass}`}
+              >
+                {gradeMeta.label} {subj.shortName} · Round {snap.round}/{snap.totalRounds} · Tile Drop
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 tabular-nums text-xs font-extrabold ${
+                  snap.timeLeft <= 3 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                {snap.phase === 'choose' ? `${snap.timeLeft.toFixed(1)}s` : 'DROP!'}
+              </span>
             </div>
 
-            {/* Question Text */}
-            <p className="text-center font-display text-sm font-bold leading-snug text-[#FAF6EC] sm:text-base">
+            <p className="text-center font-display text-sm font-bold leading-snug text-slate-900 sm:text-base">
               {snap.question.source.question}
             </p>
 
-            {/* 4 Interactive A/B/C/D Answer Buttons Integrated Inside Plaque (Keeps Bottom Sky Open!) */}
+            {/* 4 Clean A/B/C/D Answer Buttons */}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {snap.question.options.map((opt, idx) => {
                 const standing = snap.currentTile === idx;
                 const eliminated = snap.eliminatedHintIdx === idx;
+                const isRevealedCorrect =
+                  snap.phase === 'drop' && idx === snap.question.correctIndex;
                 return (
                   <button
                     key={idx}
                     type="button"
                     disabled={eliminated || snap.phase !== 'choose'}
                     onClick={() => engineRef.current?.nudgeToTile(idx)}
-                    className={`btn-game relative flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition cursor-pointer ${
+                    className={`btn-tactile relative flex items-center gap-1.5 rounded-xl border-2 border-b-4 px-2.5 py-2 text-left text-xs font-bold transition cursor-pointer ${
                       eliminated
-                        ? 'border-white/8 bg-black/40 text-slate-500 line-through opacity-40 cursor-not-allowed'
-                        : standing
-                          ? 'bg-emerald-700/45 text-white shadow-[0_0_16px_rgba(34,197,94,0.35)]'
-                          : 'border-white/15 bg-[#0D1E26]/85 text-slate-100 hover:border-[#F5C451]/65 hover:bg-[#152D38]'
+                        ? 'border-slate-100 bg-slate-100 text-slate-400 line-through opacity-50 cursor-not-allowed'
+                        : isRevealedCorrect
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-950 shadow-sm'
+                          : standing
+                            ? 'bg-slate-50 text-slate-900 shadow-sm ring-2 ring-slate-900/10'
+                            : 'border-slate-200 bg-white text-slate-800 hover:border-blue-400'
                     }`}
                     style={{
-                      borderColor: !eliminated && standing ? TILE_HEX[idx] : undefined,
+                      borderColor:
+                        !eliminated && !isRevealedCorrect && standing ? TILE_HEX[idx] : undefined,
                     }}
                   >
                     <span
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold text-[#0A1318]"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold text-white"
                       style={{ backgroundColor: TILE_HEX[idx] }}
                     >
                       {TILE_KEYS[idx]}
                     </span>
                     <span className="line-clamp-2 leading-tight">{opt}</span>
-                    {standing && !eliminated && (
-                      <span className="absolute -top-1.5 -right-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#22C55E] text-[#052010] shadow">
+                    {isRevealedCorrect && (
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
                         <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
+                    )}
+                    {standing && !eliminated && snap.phase === 'choose' && (
+                      <span
+                        className="absolute -top-2 right-1 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide text-white shadow-sm"
+                        style={{ backgroundColor: TILE_HEX[idx] }}
+                      >
+                        YOU
                       </span>
                     )}
                   </button>
@@ -243,107 +260,87 @@ export function SkyTiles3DView({
               })}
             </div>
 
-            {/* Pill-Shaped Glowing Amber Countdown Bar Resting on Bottom Border */}
-            <div className="absolute -bottom-3 left-1/2 h-6 w-56 -translate-x-1/2 overflow-hidden rounded-full border-2 border-[#D7A647] bg-[#0D1B22] shadow-lg">
+            {/* Smooth Countdown Progress Bar */}
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
               <div
                 className={`h-full transition-all duration-100 ${
                   snap.timeLeft <= 3
-                    ? 'bg-gradient-to-r from-[#DC2626] to-[#F97316]'
-                    : 'bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#FCE38A]'
+                    ? 'bg-rose-500'
+                    : 'bg-gradient-to-r from-emerald-500 via-amber-400 to-orange-500'
                 }`}
                 style={{ width: `${snap.phase === 'choose' ? timerPct : 0}%` }}
               />
-              <div className="absolute inset-0 flex items-center justify-center gap-1 tabular-nums text-[11px] font-extrabold text-[#1A1004] drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]">
-                <Clock className="h-3 w-3" />
-                {snap.phase === 'choose' ? `${snap.timeLeft.toFixed(1)}s` : 'CRUMBLE!'}
-              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* DROP PHASE RESULT + WEAK-SPOT INSIGHT BANNER */}
+      {/* RESULT FEEDBACK BANNER */}
       {snap?.banner && (
         <div
-          className={`pointer-events-none absolute top-44 left-1/2 w-[92%] max-w-xl -translate-x-1/2 rounded-2xl border-2 px-4 py-2.5 text-center backdrop-blur-md shadow-2xl ${
+          className={`pointer-events-none absolute top-[184px] left-1/2 w-[92%] max-w-xl -translate-x-1/2 rounded-2xl border-2 px-4 py-2.5 text-center shadow-xl ${
             snap.banner.correct
-              ? 'border-[#5EE089] bg-[#0D2E20]/94 text-emerald-100'
-              : 'border-[#EF5B3B] bg-[#2D100C]/94 text-[#FFD4CC]'
+              ? 'border-emerald-400 bg-emerald-50/96 text-emerald-950'
+              : 'border-rose-400 bg-rose-50/96 text-rose-950'
           }`}
         >
-          <div className="font-display text-sm font-bold text-white">{snap.banner.headline}</div>
-          <p className="mt-0.5 text-xs opacity-95">{snap.banner.detail}</p>
-          {snap.banner.addedWeakSpot && (
-            <div className="mt-1 inline-block rounded bg-[#EF5B3B]/30 px-2 py-0.5 text-[10px] font-bold text-[#FFB09E]">
-              Added to Weak-Spot Queue (Answer right 2× in a row to master)
-            </div>
-          )}
+          <div className="font-display text-sm font-bold">{snap.banner.headline}</div>
+          <p className="mt-0.5 text-xs">{snap.banner.detail}</p>
         </div>
       )}
 
-      {/* BOTTOM LEFT RPG STAT BOX + BOTTOM RIGHT 3 SQUARE ABILITY CARDS (Matches Reference Image 2!) */}
+      {/* BOTTOM LEFT RPG STATS + BOTTOM RIGHT 3 TACTILE PERK CARDS */}
       {snap && (
-        <div className="pointer-events-none absolute inset-x-3.5 bottom-8 flex items-end justify-between gap-3">
-          {/* Bottom-Left: Hearts, Streak, Coins & Score Card */}
-          <div className="pointer-events-auto fantasy-panel rounded-2xl px-4 py-2.5">
+        <div className="pointer-events-none absolute inset-x-4 bottom-7 flex items-end justify-between gap-3">
+          <div className="pointer-events-auto hud-light rounded-2xl px-4 py-3">
             <div className="flex items-center justify-between gap-5">
-              <div className="flex items-center gap-1" title="Life + Cloud Shield Hearts">
-                <Heart className="h-4.5 w-4.5 fill-[#EF5B3B] text-[#7F1D1D]" />
+              <div className="flex items-center gap-1">
+                <Heart className="h-4.5 w-4.5 fill-rose-500 text-rose-600" />
                 <Heart
                   className={`h-4.5 w-4.5 ${
-                    snap.cloudShield
-                      ? 'fill-[#38BDF8] text-[#0369A1]'
-                      : 'fill-white/12 text-white/25'
-                  }`}
-                />
-                <Heart
-                  className={`h-4.5 w-4.5 ${
-                    snap.speedBoosted
-                      ? 'fill-[#EF5B3B] text-[#7F1D1D]'
-                      : 'fill-white/12 text-white/25'
+                    snap.cloudShield ? 'fill-sky-500 text-sky-600' : 'fill-slate-200 text-slate-300'
                   }`}
                 />
               </div>
-              <span className="inline-flex items-center gap-1 tabular-nums text-xs font-extrabold text-white">
-                STREAK: {snap.streak}
-                <Flame className="h-3.5 w-3.5 fill-[#F97316] text-[#F97316]" />
+              <span className="inline-flex items-center gap-1 tabular-nums text-xs font-extrabold text-slate-900">
+                Streak: {snap.streak}
+                <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
               </span>
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-5 border-t border-white/12 pt-1.5 tabular-nums text-xs font-extrabold">
-              <span className="inline-flex items-center gap-1 text-[#FCE38A]">
-                <Coins className="h-3.5 w-3.5 text-[#F5C451]" />
+            <div className="mt-2 flex items-center justify-between gap-5 border-t border-slate-200 pt-1.5 tabular-nums text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1 text-amber-700">
+                <Coins className="h-3.5 w-3.5 text-amber-500" />
                 {progress.coins}g
               </span>
-              <span className="text-slate-100">
-                SCORE: <span className="text-[#FCE38A]">{snap.score.toLocaleString()}</span>
+              <span className="text-slate-800">
+                Score: <span className="text-blue-700">{snap.score.toLocaleString()}</span>
               </span>
             </div>
           </div>
 
-          {/* Bottom-Right: 3 Square Illustrated Tactical Ability Cards */}
-          <div className="pointer-events-auto fantasy-panel flex items-center gap-2 rounded-2xl p-2">
+          <div className="pointer-events-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))}
-              title="Jump / Leap across gaps (Space) — 2x Streak unlocks Speed Feather!"
-              className={`btn-game flex h-[66px] w-[72px] flex-col items-center justify-center rounded-xl transition cursor-pointer ${
-                snap.speedBoosted ? 'game-slot-card-active' : 'game-slot-card hover:border-[#F5C451]'
+              title="Jump across sky tiles (Space) — 2x Streak gives Speed Boost!"
+              className={`btn-tactile flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
+                snap.speedBoosted ? 'border-blue-500' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <DashSkillSvg className="h-8 w-8" />
-              <span className="mt-0.5 text-[9.5px] font-extrabold text-slate-100">JUMP [SPC]</span>
+              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">JUMP [SPC]</span>
             </button>
 
             <div
-              title="Cloud Rescue Shield — Reach 4× Streak to survive 1 wrong tile drop automatically!"
-              className={`flex h-[66px] w-[72px] flex-col items-center justify-center rounded-xl ${
-                snap.cloudShield ? 'game-slot-card-active' : 'game-slot-card opacity-65'
+              title="Cloud Shield — Reach 4× Streak to auto-save from 1 wrong tile drop!"
+              className={`flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md ${
+                snap.cloudShield ? 'border-sky-500' : 'border-slate-200 opacity-65'
               }`}
             >
               <CrestShieldIcon className="h-8 w-8" />
-              <span className="mt-0.5 text-[9.5px] font-extrabold text-slate-100">
-                {snap.cloudShield ? 'SHIELD ON' : 'SHIELD [4×]'}
+              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">
+                {snap.cloudShield ? 'SHIELD ON' : 'SHIELD'}
               </span>
             </div>
 
@@ -351,36 +348,36 @@ export function SkyTiles3DView({
               type="button"
               disabled={!snap.hintAvailable}
               onClick={() => engineRef.current?.useHintPerk()}
-              title="50/50 Tile Hint — Reach 2× Streak to crack & eliminate 1 wrong tile [F]"
-              className={`btn-game flex h-[66px] w-[72px] flex-col items-center justify-center rounded-xl transition cursor-pointer ${
+              title="Freeze & Hint — Reach 2× Streak to crack 1 wrong tile [F]"
+              className={`btn-tactile flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
                 snap.hintAvailable
-                  ? 'game-slot-card-active animate-pulse-gold'
-                  : 'game-slot-card opacity-55 cursor-not-allowed'
+                  ? 'border-blue-500 animate-pulse-soft'
+                  : 'border-slate-200 opacity-55 cursor-not-allowed'
               }`}
             >
               <FrostTowerSvg className="h-8 w-8" />
-              <span className="mt-0.5 text-[9.5px] font-extrabold text-slate-100">HINT [F]</span>
+              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">FREEZE [F]</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* BOTTOM GROUNDED CAPTION BAR */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-7 items-center justify-center border-t border-white/10 bg-[#0D1A22]/84 px-4 text-[11px] font-semibold text-slate-200 backdrop-blur-sm">
-        Run to the correct tile before time expires! Wrong tiles crumble! (WASD / Space or click A–D above)
+      <div className="pointer-events-none absolute inset-x-0 bottom-1.5 text-center text-[11px] font-semibold text-slate-700 drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]">
+        Run to the correct tile before time expires! Wrong tiles crumble! (WASD / Arrows + Space or click A–D)
       </div>
 
-      {/* PAUSED OVERLAY */}
       {snap?.paused && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 backdrop-blur-sm">
-          <h2 className="font-display text-3xl font-bold text-white">SkyTiles Paused</h2>
-          <button
-            type="button"
-            onClick={() => engineRef.current?.togglePause()}
-            className="btn-game btn-gold-embossed mt-4 rounded-2xl px-6 py-3 font-display text-sm font-bold cursor-pointer"
-          >
-            Resume Sky Drop
-          </button>
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/45 backdrop-blur-sm">
+          <div className="studio-card rounded-3xl p-7 text-center">
+            <h2 className="font-display text-2xl font-bold text-slate-900">Tile Drop Paused</h2>
+            <button
+              type="button"
+              onClick={() => engineRef.current?.togglePause()}
+              className="btn-tactile btn-primary-blue mt-4 rounded-2xl px-6 py-2.5 font-display text-sm font-bold cursor-pointer"
+            >
+              Resume Game
+            </button>
+          </div>
         </div>
       )}
     </div>

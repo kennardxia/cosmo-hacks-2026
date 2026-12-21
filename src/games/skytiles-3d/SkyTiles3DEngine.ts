@@ -222,11 +222,11 @@ export class SkyTiles3DEngine {
     this.renderer = createStylizedRenderer(canvas);
     this.scene = new THREE.Scene();
     setupSunlitLighting(this.scene, {
-      skyTop: '#1669B8',
-      skyMid: '#66C5F4',
-      skyBottom: '#FFE5B4',
-      fogColor: 0xa6dcf8,
-      fogDensity: 0.008,
+      skyTop: '#3BA3EC',
+      skyMid: '#9FD9FA',
+      skyBottom: '#F5FBFF',
+      fogColor: 0xd4eefc,
+      fogDensity: 0.0065,
       sunPos: [16, 30, 14],
       shadowBounds: 20,
     });
@@ -541,14 +541,15 @@ export class SkyTiles3DEngine {
     const chosen = wrongs[Math.floor(Math.random() * wrongs.length)];
     this.hintUsedThisRun = true;
     this.eliminatedHintIdx = chosen;
+    this.timeLeft = Math.min(this.maxTime, this.timeLeft + 2.5);
     this.tiles[chosen].dimmed = true;
     this.tiles[chosen].group.position.y = -0.32;
     this.particles.burst(
       new THREE.Vector3(TILE_CENTERS[chosen][0], 0.3, TILE_CENTERS[chosen][1]),
-      0x94a3b8,
-      16,
-      5,
-      0.8
+      0x38bdf8,
+      18,
+      5.5,
+      0.85
     );
     sfx.upgrade();
     this.emitSnap();
@@ -746,7 +747,8 @@ export class SkyTiles3DEngine {
         if (this.keys.has('d') || this.keys.has('arrowright')) ix += 1;
 
         const moving = ix !== 0 || iz !== 0;
-        const speed = this.streak >= 2 ? 9.4 : 7.8;
+        const baseSpeed = this.streak >= 2 ? 9.4 : 7.8;
+        const speed = this.keys.has('shift') ? baseSpeed * 1.25 : baseSpeed;
         if (moving) {
           const len = Math.hypot(ix, iz);
           ix /= len;

@@ -3,9 +3,12 @@ import {
   ArrowLeft,
   ArrowUpCircle,
   BookOpen,
+  CheckCircle2,
   Coins,
   Crosshair,
+  Diamond,
   FastForward,
+  Flag,
   Heart,
   Pause,
   Play,
@@ -13,17 +16,15 @@ import {
   RotateCw,
   Skull,
   Trash2,
-  Zap,
 } from 'lucide-react';
-import type { GameSessionResult, PlayerProgress, Question, SubjectId, YearTierId } from '../../types';
-import { SUBJECT_MAP, YEAR_TIER_MAP } from '../../config/subjects';
+import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
+import { GRADE_MAP, SUBJECT_MAP } from '../../config/subjects';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
 import { QuizModal } from '../../components/QuizModal';
 import {
   ArcherTowerSvg,
   CannonTowerSvg,
-  CrestShieldIcon,
   FrostTowerSvg,
   MeteorEmblemSvg,
   StormTowerSvg,
@@ -41,7 +42,7 @@ import { Td3DEngine, type FloatingTextEvent, type Td3DSnapshot } from './Td3DEng
 
 interface Td3DViewProps {
   subject: SubjectId;
-  yearTier: YearTierId;
+  grade: GradeId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -82,15 +83,15 @@ const INITIAL_SNAP: Td3DSnapshot = {
 const TOWER_KINDS: TowerKind[] = ['archer', 'ice', 'cannon', 'lightning'];
 
 function renderTowerArt(kind: TowerKind) {
-  if (kind === 'archer') return <ArcherTowerSvg className="h-10 w-10" />;
-  if (kind === 'ice') return <FrostTowerSvg className="h-10 w-10" />;
-  if (kind === 'cannon') return <CannonTowerSvg className="h-10 w-10" />;
-  return <StormTowerSvg className="h-10 w-10" />;
+  if (kind === 'archer') return <ArcherTowerSvg className="h-9 w-9" />;
+  if (kind === 'ice') return <FrostTowerSvg className="h-9 w-9" />;
+  if (kind === 'cannon') return <CannonTowerSvg className="h-9 w-9" />;
+  return <StormTowerSvg className="h-9 w-9" />;
 }
 
 export function Td3DView({
   subject,
-  yearTier,
+  grade,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -101,7 +102,7 @@ export function Td3DView({
 }: Td3DViewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<Td3DEngine | null>(null);
-  const deckRef = useRef(new RandomQuestionDeck(pool, subject, yearTier, weakSpotOnly));
+  const deckRef = useRef(new RandomQuestionDeck(pool, subject, grade, weakSpotOnly));
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
@@ -128,6 +129,8 @@ export function Td3DView({
     }, 850);
   }, []);
 
+  const gradeMeta = GRADE_MAP[grade];
+
   const handleEngineEnd = useCallback(
     (finalSnap: Td3DSnapshot) => {
       const s = statsRef.current;
@@ -138,7 +141,8 @@ export function Td3DView({
         id: `td3d_${Date.now().toString(36)}`,
         game: 'td-3d',
         subject,
-        yearTier,
+        yearTier: gradeMeta.tier,
+        grade,
         deckTitle,
         weakSpotOnly,
         victory: finalSnap.victory,
@@ -156,7 +160,7 @@ export function Td3DView({
         timestamp: Date.now(),
       });
     },
-    [deckTitle, onComplete, subject, weakSpotOnly, yearTier]
+    [deckTitle, grade, gradeMeta.tier, onComplete, subject, weakSpotOnly]
   );
 
   useEffect(() => {
@@ -236,8 +240,8 @@ export function Td3DView({
       sfx.correct(s.streak);
       return {
         rewardLabel: res?.meteorEarned
-          ? `+${gold}g · 3D Orbital Meteor CHARGED!`
-          : `+${gold}g Gold · +1 Meteor Charge`,
+          ? `+${gold}g · Orbital Meteor CHARGED!`
+          : `+${gold}g Gold · +1 Meteor Crystal`,
       };
     } else {
       s.streak = 0;
@@ -254,20 +258,18 @@ export function Td3DView({
   const sel = snap.selectedTower;
   const selSpec = sel ? TOWER_SPECS[sel.kind] : null;
   const subj = SUBJECT_MAP[subject];
-  const yearMeta = YEAR_TIER_MAP[yearTier];
-  const sylCode = subj.syllabuses[yearTier].code;
 
   return (
-    <div className="relative h-[calc(100vh-48px)] w-full overflow-hidden">
-      {/* FULL-VIEWPORT 3D FLOATING ISLAND CANVAS */}
+    <div className="relative h-[calc(100vh-54px)] w-full overflow-hidden">
+      {/* FULL-VIEWPORT 3D FLOATING ISLAND */}
       <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* FLOATING 3D-PROJECTED DAMAGE & GOLD POPUPS */}
+      {/* FLOATING DAMAGE & GOLD POPUPS */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {floatTexts.map((ft) => (
           <div
             key={ft.id}
-            className="animate-float-text absolute font-display text-sm font-bold drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]"
+            className="animate-float-text absolute font-display text-sm font-bold drop-shadow-[0_2px_2px_rgba(255,255,255,0.95)]"
             style={{ left: `${ft.xPct}%`, top: `${ft.yPct}%`, color: ft.color }}
           >
             {ft.text}
@@ -275,103 +277,45 @@ export function Td3DView({
         ))}
       </div>
 
-      {/* TOP HUD: LEFT CREST STATS CARD + RIGHT CAMERA/SPEED ICON ROW & 3-BIOME BAR */}
-      <div className="pointer-events-none absolute inset-x-3.5 top-3 flex items-start justify-between gap-3">
-        {/* Left: Sculpted Bastion Shield Title & Stats Card (Matches Reference Image 1) */}
-        <div className="pointer-events-auto fantasy-panel rounded-2xl px-3.5 py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <CrestShieldIcon className="h-9 w-9 shrink-0 drop-shadow" />
-              <div>
-                <div className="font-display text-base font-bold leading-tight text-[#FAF6EC]">
-                  Bastion 3D Tower Defense
-                </div>
-                <div className="text-[11px] font-semibold text-slate-300">
-                  {subj.name} · {yearMeta.label} ({yearMeta.pathwayName} {subj.shortName} {sylCode})
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onExit}
-              title="Back to Studio Launcher"
-              className="btn-game inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-[11px] font-bold text-slate-200 hover:border-[#F5C451]/60 hover:text-[#FCE38A] cursor-pointer"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Hub
-            </button>
-          </div>
+      {/* TOP FLOATING WARM LIGHT HUD (Matches Reference Image 4!) */}
+      <div className="pointer-events-none absolute inset-x-4 top-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onExit}
+            className="hud-light btn-tactile inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Play
+          </button>
 
-          <div className="mt-2 flex items-center gap-3 border-t border-white/12 pt-2 tabular-nums text-xs font-extrabold">
-            <span className="inline-flex items-center gap-1 text-[#FCE38A]">
-              <Coins className="h-3.5 w-3.5 text-[#F5C451]" />
+          <div className="hud-light flex items-center gap-3 rounded-xl px-4 py-2 tabular-nums text-xs font-extrabold text-slate-800">
+            <span className="inline-flex items-center gap-1 text-amber-700">
+              <Coins className="h-4 w-4 text-amber-500" />
               {snap.gold}g
             </span>
-            <span className="text-white/20">|</span>
-            <span className="inline-flex items-center gap-1 text-[#FFA08B]">
-              <Heart className="h-3.5 w-3.5 fill-[#EF5B3B] text-[#EF5B3B]" />
+            <span className="text-slate-300">·</span>
+            <span className="inline-flex items-center gap-1 text-rose-600">
+              <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
               {snap.lives}
             </span>
-            <span className="text-white/20">|</span>
-            <span className="text-white">
+            <span className="text-slate-300">·</span>
+            <span className="inline-flex items-center gap-1 text-slate-900">
+              <Flag className="h-3.5 w-3.5 text-rose-500" />
               Wave {snap.wave}/{snap.totalWaves}
-              {snap.waveActive && (
-                <span className="ml-1 text-emerald-300">({snap.enemiesRemaining} left)</span>
-              )}
             </span>
-            <span className="text-white/20">|</span>
-            <span className="text-slate-200">{snap.score} pts</span>
+            <span className="text-slate-300">·</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${subj.pillBgClass} ${subj.pillTextClass}`}>
+              {gradeMeta.label} {subj.shortName}
+            </span>
           </div>
         </div>
 
-        {/* Right: 4 Square Utility Controls Stacked Over 3-Biome Switcher (Matches Reference Image 1) */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => engineRef.current?.orbitBy(-0.35)}
-              title="Orbit Camera Left (Q)"
-              className="fantasy-panel btn-game flex h-9 w-9 items-center justify-center rounded-xl text-slate-100 hover:border-[#F5C451] cursor-pointer"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => engineRef.current?.togglePause()}
-              title="Pause / Resume (Space)"
-              className="fantasy-panel btn-game flex h-9 w-9 items-center justify-center rounded-xl text-slate-100 hover:border-[#F5C451] cursor-pointer"
-            >
-              {snap.paused ? (
-                <Play className="h-4 w-4 fill-emerald-400 text-emerald-400" />
-              ) : (
-                <Pause className="h-4 w-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => engineRef.current?.toggleSpeed()}
-              title="Toggle 1x / 2x Battle Speed"
-              className={`btn-game flex h-9 items-center gap-0.5 rounded-xl px-2.5 tabular-nums text-xs font-extrabold cursor-pointer ${
-                snap.speed === 2
-                  ? 'btn-gold-embossed'
-                  : 'fantasy-panel text-slate-100 hover:border-[#F5C451]'
-              }`}
-            >
-              <FastForward className="h-3.5 w-3.5" />
-              {snap.speed}×
-            </button>
-            <button
-              type="button"
-              onClick={() => engineRef.current?.orbitBy(0.35)}
-              title="Orbit Camera Right (E)"
-              className="fantasy-panel btn-game flex h-9 w-9 items-center justify-center rounded-xl text-slate-100 hover:border-[#F5C451] cursor-pointer"
-            >
-              <RotateCw className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="fantasy-panel flex items-center gap-0.5 rounded-xl p-1">
-            {TD_BIOMES.map((b) => (
+        {/* Center Biome Switcher Pill */}
+        <div className="pointer-events-auto hud-light flex items-center gap-1 rounded-full p-1">
+          {TD_BIOMES.map((b) => {
+            const active = biomeId === b.id;
+            return (
               <button
                 key={b.id}
                 type="button"
@@ -382,63 +326,99 @@ export function Td3DView({
                     sfx.click();
                   }
                 }}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                  biomeId === b.id
-                    ? 'bg-[#2C524A] text-[#FCE38A] ring-1 ring-[#F5C451]/60'
-                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                  active ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
+                {active && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
                 {b.name}
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
+
+        {/* Right Camera & Speed Controls */}
+        <div className="pointer-events-auto hud-light flex items-center gap-1 rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => engineRef.current?.orbitBy(-0.35)}
+            title="Orbit Left (Q)"
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => engineRef.current?.orbitBy(0.35)}
+            title="Orbit Right (E)"
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => engineRef.current?.toggleSpeed()}
+            title="Toggle 1x / 2x Speed"
+            className={`inline-flex items-center gap-0.5 rounded-lg px-2 py-1 tabular-nums text-xs font-extrabold cursor-pointer ${
+              snap.speed === 2 ? 'bg-amber-400 text-slate-900' : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <FastForward className="h-3.5 w-3.5" />
+            {snap.speed}×
+          </button>
+          <button
+            type="button"
+            onClick={() => engineRef.current?.togglePause()}
+            title="Pause / Resume (Space)"
+            className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+          >
+            {snap.paused ? (
+              <Play className="h-3.5 w-3.5 fill-emerald-600 text-emerald-600" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* WINGED DRAGON BOSS HP BANNER */}
+      {/* DRAGON BOSS HP BANNER */}
       {snap.activeBoss && (
-        <div className="pointer-events-none absolute top-4 left-1/2 w-80 -translate-x-1/2 fantasy-plaque rounded-xl px-4 py-2">
-          <div className="mb-1 flex items-center justify-between text-xs font-extrabold text-[#FFE4D9]">
+        <div className="pointer-events-none absolute top-16 left-1/2 w-80 -translate-x-1/2 hud-light rounded-2xl px-4 py-2">
+          <div className="mb-1 flex items-center justify-between text-xs font-extrabold text-rose-700">
             <span className="inline-flex items-center gap-1.5">
-              <Skull className="h-3.5 w-3.5 text-[#EF5B3B]" />
+              <Skull className="h-3.5 w-3.5 text-rose-600" />
               {snap.activeBoss.name}
             </span>
             <span className="tabular-nums">
               {snap.activeBoss.hp} / {snap.activeBoss.maxHp}
             </span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full border border-[#D7A647]/60 bg-black/50">
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
             <div
-              className="h-full bg-gradient-to-r from-[#B91C1C] via-[#EF5B3B] to-[#F5C451] transition-all"
+              className="h-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all"
               style={{ width: `${(snap.activeBoss.hp / snap.activeBoss.maxHp) * 100}%` }}
             />
           </div>
         </div>
       )}
 
-      {/* METEOR TARGETING BANNER */}
       {snap.meteorAiming && (
-        <div className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#FCE38A] bg-[#B91C1C] px-4 py-1.5 font-display text-xs font-bold text-white shadow-xl">
-          Click anywhere on the 3D Island to rain down the 3D Orbital Meteor!
+        <div className="pointer-events-none absolute top-18 left-1/2 -translate-x-1/2 rounded-full bg-rose-600 px-4 py-1.5 font-display text-xs font-bold text-white shadow-lg">
+          Click anywhere on the island to drop the Orbital Meteor!
         </div>
       )}
 
-      {/* BOTTOM STUDIO DOCK: 4 TALL ILLUSTRATED TOWER CARDS + EMBOSSED GOLD QUIZ CTA + 3D METEOR */}
-      <div className="pointer-events-none absolute inset-x-3.5 bottom-9 flex flex-wrap items-end justify-between gap-3">
+      {/* BOTTOM TACTILE WARM LIGHT DOCK (Matches Reference Image 4!) */}
+      <div className="pointer-events-none absolute inset-x-4 bottom-7 flex flex-wrap items-end justify-between gap-3">
         {sel && selSpec ? (
-          <div className="pointer-events-auto fantasy-panel flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+          <div className="pointer-events-auto hud-light flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
             {renderTowerArt(sel.kind)}
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-sm font-bold text-[#FAF6EC]">
-                  {selSpec.name} Lv.{sel.level}
-                </span>
-                <span className="tabular-nums text-xs font-semibold text-slate-300">
-                  DMG {sel.damage} · RNG {sel.range} · {sel.kills} KO
-                </span>
+              <div className="font-display text-sm font-bold text-slate-900">
+                {selSpec.name} Lv.{sel.level}
               </div>
-              <div className="text-[11px] text-slate-400">
-                Click ground to deselect · Upgrade to Lv.3 for maximum range &amp; power
+              <div className="tabular-nums text-xs font-semibold text-slate-500">
+                DMG {sel.damage} · RNG {sel.range} · {sel.kills} KO
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -447,7 +427,7 @@ export function Td3DView({
                   type="button"
                   disabled={snap.gold < sel.upgradeCost}
                   onClick={() => engineRef.current?.upgradeSelected()}
-                  className="btn-game btn-gold-embossed inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold disabled:opacity-40 cursor-pointer"
+                  className="btn-tactile btn-primary-gold inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-40 cursor-pointer"
                 >
                   <ArrowUpCircle className="h-3.5 w-3.5" />
                   Lv.{sel.level + 1} ({sel.upgradeCost}g)
@@ -456,22 +436,22 @@ export function Td3DView({
               <button
                 type="button"
                 onClick={() => engineRef.current?.cycleSelectedTarget()}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-black/30 px-2.5 py-1.5 text-xs font-bold text-slate-100 hover:border-[#F5C451] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                <Crosshair className="h-3.5 w-3.5 text-sky-300" />
+                <Crosshair className="h-3.5 w-3.5 text-blue-600" />
                 {sel.targetMode.toUpperCase()}
               </button>
               <button
                 type="button"
                 onClick={() => engineRef.current?.sellSelected()}
-                className="inline-flex items-center gap-1 rounded-xl border border-[#EF5B3B]/50 bg-[#EF5B3B]/20 px-2.5 py-1.5 text-xs font-bold text-[#FFB09E] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />+{sel.sellRefund}g
               </button>
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto flex items-end gap-2">
+          <div className="pointer-events-auto flex items-end gap-2.5">
             {TOWER_KINDS.map((kind) => {
               const sp = TOWER_SPECS[kind];
               const active = buildKind === kind;
@@ -481,22 +461,24 @@ export function Td3DView({
                   key={kind}
                   type="button"
                   onClick={() => selectBuild(kind)}
-                  title={`${sp.name} (${sp.cost}g) — ${sp.role} · Lv1 DMG ${sp.levels[0].damage}, Range ${sp.levels[0].range}`}
-                  className={`btn-game relative flex h-[106px] w-[96px] flex-col items-center justify-between rounded-2xl px-1.5 pt-3 pb-2 text-center transition cursor-pointer ${
-                    active ? 'game-slot-card-active -translate-y-1' : 'game-slot-card hover:border-[#D7A647]/65'
+                  title={`${sp.name} (${sp.cost}g) — ${sp.role}`}
+                  className={`btn-tactile relative flex h-[96px] w-[84px] flex-col items-center justify-between rounded-2xl border-2 border-b-4 bg-white px-2 pt-2.5 pb-2 text-center shadow-md transition cursor-pointer ${
+                    active
+                      ? '-translate-y-1 border-blue-600 ring-2 ring-blue-100'
+                      : 'border-slate-200 hover:border-slate-300'
                   } ${!affordable ? 'opacity-55' : ''}`}
                 >
-                  <span className="absolute top-1.5 left-2 tabular-nums text-[10px] font-bold text-slate-300/90">
+                  <span className="absolute top-1.5 right-2 tabular-nums text-[10px] font-bold text-slate-400">
                     [{sp.hotkey}]
                   </span>
-                  <div className="mt-0.5 flex h-11 w-11 items-center justify-center">
+                  <div className="mt-0.5 flex h-10 w-10 items-center justify-center">
                     {renderTowerArt(kind)}
                   </div>
                   <div>
-                    <div className="whitespace-nowrap font-display text-[10.5px] font-bold leading-tight text-[#FAF6EC]">
-                      {sp.name}
+                    <div className="font-display text-xs font-bold leading-tight text-slate-900">
+                      {sp.name.split(' ')[0]}
                     </div>
-                    <div className="mt-0.5 tabular-nums text-[11px] font-extrabold text-[#FCE38A]">
+                    <div className="tabular-nums text-[11px] font-bold text-slate-500">
                       {sp.cost}g
                     </div>
                   </div>
@@ -506,13 +488,13 @@ export function Td3DView({
           </div>
         )}
 
-        {/* Right: Embossed Gold Quiz CTA + 3D Meteor Charge Card + Send Wave */}
+        {/* Right: Send Wave + Quiz Gold + 3-Crystal Meteor */}
         <div className="pointer-events-auto flex flex-wrap items-end gap-2.5">
           {!snap.waveActive && !snap.gameOver && (
             <button
               type="button"
               onClick={() => engineRef.current?.startNextWave()}
-              className="btn-game btn-emerald-embossed inline-flex h-[54px] items-center gap-2 rounded-2xl px-4 font-display text-sm font-bold cursor-pointer"
+              className="btn-tactile btn-primary-emerald inline-flex h-[56px] items-center gap-2 rounded-2xl px-5 font-display text-sm font-bold cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
               Send Wave {snap.wave + 1}
@@ -522,46 +504,47 @@ export function Td3DView({
           <button
             type="button"
             onClick={openQuiz}
-            title="Answer a Cambridge question to earn Gold and charge the 3D Orbital Meteor!"
-            className="btn-game btn-gold-embossed inline-flex h-[54px] items-center gap-2 rounded-2xl px-5 font-display text-sm font-bold cursor-pointer"
+            className="btn-tactile btn-primary-gold inline-flex h-[56px] items-center gap-2.5 rounded-2xl px-5 font-display text-sm font-bold cursor-pointer"
           >
-            <BookOpen className="h-4.5 w-4.5" />
-            Quiz Gold (+{nextGoldPreview}g) [G]
+            <BookOpen className="h-5 w-5" />
+            <div className="text-left leading-tight">
+              <div>Quiz Gold</div>
+              <div className="tabular-nums text-[11px] font-extrabold opacity-80">
+                +{nextGoldPreview}g [G]
+              </div>
+            </div>
           </button>
 
-          {/* 3D Meteor Charge Card (Matches Reference Image 1!) */}
           <button
             type="button"
             disabled={snap.meteorCharges <= 0}
             onClick={() => engineRef.current?.toggleMeteorAim()}
-            title="Answer 3 consecutive Cambridge questions right to charge 1 3D Orbital Meteor [M]"
-            className={`btn-game flex h-[54px] items-center gap-2.5 rounded-2xl px-3.5 text-left cursor-pointer ${
+            title="Answer 3 consecutive Cambridge questions right to charge an Orbital Meteor [M]"
+            className={`btn-tactile flex h-[56px] items-center gap-2.5 rounded-2xl border-2 border-b-4 bg-white px-4 text-left shadow-md cursor-pointer ${
               snap.meteorCharges > 0
-                ? 'game-slot-card-active animate-pulse-gold'
-                : 'fantasy-panel opacity-90 disabled:cursor-not-allowed'
+                ? 'border-blue-500 animate-pulse-soft'
+                : 'border-slate-200 opacity-90 disabled:cursor-not-allowed'
             }`}
           >
-            <MeteorEmblemSvg className="h-9 w-9 shrink-0" />
+            <MeteorEmblemSvg className="h-8 w-8 shrink-0" />
             <div>
-              <div className="font-display text-xs font-bold text-[#FAF6EC]">
-                3D Meteor <span className="text-slate-300">[M]</span>
+              <div className="font-display text-xs font-bold text-slate-900">
+                Meteor <span className="text-slate-400">[M]</span>
               </div>
-              <div className="mt-1 flex items-center gap-1">
+              <div className="mt-0.5 flex items-center gap-1">
                 {[0, 1, 2].map((idx) => {
                   const lit = snap.meteorCharges > 0 || idx < snap.meteorProgress;
                   return (
-                    <Zap
+                    <Diamond
                       key={idx}
-                      className={`h-3.5 w-3.5 transition-all ${
-                        lit
-                          ? 'fill-[#38BDF8] text-[#BAE6FD] drop-shadow-[0_0_6px_rgba(56,189,248,0.95)]'
-                          : 'text-white/25'
+                      className={`h-3.5 w-3.5 ${
+                        lit ? 'fill-sky-500 text-sky-600' : 'fill-slate-100 text-slate-300'
                       }`}
                     />
                   );
                 })}
                 {snap.meteorCharges > 0 && (
-                  <span className="ml-1 rounded bg-[#F5C451] px-1 text-[10px] font-extrabold text-[#1A1204]">
+                  <span className="ml-1 rounded-full bg-blue-600 px-1.5 text-[10px] font-extrabold text-white">
                     ×{snap.meteorCharges}
                   </span>
                 )}
@@ -571,8 +554,8 @@ export function Td3DView({
         </div>
       </div>
 
-      {/* BOTTOM GROUNDED INSTRUCTION BAR (Matches Reference Image 1) */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-7 items-center justify-center border-t border-white/10 bg-[#0D1A22]/86 px-4 text-[11px] font-semibold text-slate-300 backdrop-blur-sm">
+      {/* Subtle Grounded Hint */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-1.5 text-center text-[11px] font-semibold text-slate-700 drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]">
         Click glowing stone pedestal to build/upgrade · Right-drag to orbit camera · Answer 3 Cambridge questions for 3D Meteor!
       </div>
 
@@ -580,7 +563,7 @@ export function Td3DView({
         <QuizModal
           question={activeQuiz}
           streak={streak}
-          title="Bastion Treasury Quiz"
+          title="Tower Defense Quiz"
           rewardPreview={`+${nextGoldPreview}g Gold`}
           onAnswered={handleQuizAnswered}
           onContinue={closeQuiz}

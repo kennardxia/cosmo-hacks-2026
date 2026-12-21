@@ -13,16 +13,34 @@ import {
   instantiateHeroActor,
   instantiateMonsterActor,
   instantiateStaticModel,
-  lerpAngle,
   preloadModels,
   type AnimatedActor,
 } from '../../three/assetLoader';
 import { sfx } from '../../utils/audio';
 
-const ARENA_RADIUS = 13.0;
-export const MANA_SHARDS_REQUIRED = 3;
-export const BOSS_MAX_HP = 1200;
-export const HERO_MAX_HP = 100;
+export const HERO_MAX_HP = 160;
+export const BOSS_MAX_HP = 720;
+
+export type BattleMoveId = 'strike' | 'spell' | 'guard' | 'heal';
+export type BattlePhaseState = 'player_pick' | 'animating' | 'ended';
+
+export interface BossBattleHudSnap {
+  turn: number;
+  phaseState: BattlePhaseState;
+  heroHp: number;
+  heroMaxHp: number;
+  heroShield: number;
+  bossName: string;
+  bossTitle: string;
+  bossHp: number;
+  bossMaxHp: number;
+  bossPhase: 1 | 2 | 3;
+  bossStaggered: boolean;
+  spellCooldown: number;
+  score: number;
+  critsLanded: number;
+  statusBanner: string | null;
+}
 
 export interface RaidFloatText {
   id: number;
@@ -32,61 +50,27 @@ export interface RaidFloatText {
   color: string;
 }
 
-export interface BossRaidHudSnap {
-  heroHp: number;
-  heroMaxHp: number;
-  bossName: string;
-  bossTitle: string;
-  bossHp: number;
-  bossMaxHp: number;
-  bossPhase: 1 | 2 | 3;
-  bossStaggered: boolean;
-  manaShards: number;
-  manaRequired: number;
-  spellReady: boolean;
-  dashReadyPct: number;
-  score: number;
-  critsLanded: number;
-  paused: boolean;
-  warningText: string | null;
-}
-
-interface FloorTelegraph {
-  kind: 'circle' | 'beam';
+interface EnergyBeam {
   mesh: THREE.Mesh;
-  fillMesh: THREE.Mesh;
-  pos: THREE.Vector3;
-  angle: number;
-  radius: number;
-  length: number;
-  width: number;
-  elapsed: number;
-  duration: number;
+  life: number;
+  maxLife: number;
 }
 
-interface ManaShardObj {
-  mesh: THREE.Object3D;
-  pos: THREE.Vector3;
-}
-
-interface ExpandingWave {
-  mesh: THREE.Mesh;
-  radius: number;
-  maxRadius: number;
-  speed: number;
-  hitPlayer: boolean;
-}
-
+/**
+ * Smooth, Cinematic Turn-Based 3D RPG Boss Battle Engine!
+ * Zero clunky real-time hitbox bugs — features dynamic camera zoom,
+ * animated BoneDry attack/hit/stagger clips, 3D spell beams, aegis shields,
+ * healing sparkles, and 3 escalating Subject Boss phases!
+ */
 export class BossRaid3DEngine {
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private particles: Particle3DSystem;
-  private subjectId: SubjectId;
 
-  private onSnap: (snap: BossRaidHudSnap) => void;
-  private onOpenSpellcast: () => void;
+  private subjectId: SubjectId;
+  private onSnap: (snap: BossBattleHudSnap) => void;
   private onFloatText: (ev: RaidFloatText) => void;
   private onFinish: (summary: {
     victory: boolean;
@@ -95,62 +79,47 @@ export class BossRaid3DEngine {
     critsLanded: number;
   }) => void;
 
-  private keys = new Set<string>();
   private heroActor: AnimatedActor | null = null;
   private bossActor: AnimatedActor | null = null;
+  private shieldDome: THREE.Mesh;
+  private clouds: THREE.Group[] = [];
+  private beams: EnergyBeam[] = [];
 
-  // Hero Physics & State
-  private heroPos = new THREE.Vector3(0, 0, 7.5);
-  private heroFacing = Math.PI;
+  private heroHome = new THREE.Vector3(-4.2, 0, 4.3);
+  private bossHome = new THREE.Vector3(2.4, 0, -3.0);
+
+  // Camera cinematic target
+  private camPosTarget = new THREE.Vector3(-6.8, 5.5, 12.2);
+  private camLookTarget = new THREE.Vector3(0.2, 1.85, -1.0);
+  private camLookCurrent = new THREE.Vector3(0.2, 1.85, -1.0);
+
+  // Turn-based RPG State
+  private turn = 1;
+  private phaseState: BattlePhaseState = 'player_pick';
   private heroHp = HERO_MAX_HP;
-  private invulnTimer = 0;
-  private dashTimer = 0;
-  private dashCooldown = 0;
-  private dashMaxCd = 1.9;
-  private dashDir = new THREE.Vector3(0, 0, -1);
-
-  // Boss State (3 Escalating Phases!)
-  private bossPos = new THREE.Vector3(0, 0, -4.5);
-  private bossFacing = 0;
+  private heroShield = 25;
   private bossHp = BOSS_MAX_HP;
   private bossPhase: 1 | 2 | 3 = 1;
-  private bossStaggerTimer = 0;
-  private bossAttackCd = 2.0;
-  private attackCounter = 0;
-
-  // Shards, Telegraphs & Beams
-  private manaShards = 0;
-  private shards: ManaShardObj[] = [];
-  private shardSpawnTimer = 0.5;
-  private shardTemplate: THREE.Group | null = null;
-  private telegraphs: FloorTelegraph[] = [];
-  private waves: ExpandingWave[] = [];
-  private spellBeams: { mesh: THREE.Mesh; life: number }[] = [];
-  private clouds: THREE.Group[] = [];
-
+  private bossStaggered = false;
+  private spellCooldown = 0;
   private score = 0;
   private critsLanded = 0;
-  private warningText: string | null = null;
-  private warningTimer = 0;
-  private paused = false;
-  private modalPaused = false;
-  private finished = false;
-  private disposed = false;
-  private shake = 0;
-  private floatId = 1;
+  private statusBanner: string | null = 'Choose a move and answer a Cambridge question to cast!';
 
+  private floatId = 1;
+  private shake = 0;
+  private timers: number[] = [];
   private raf = 0;
   private lastTime = 0;
   private elapsed = 0;
-  private snapAcc = 0;
+  private disposed = false;
   private ro: ResizeObserver;
 
   constructor(
     canvas: HTMLCanvasElement,
     skinId: HeroSkinId,
     subjectId: SubjectId,
-    onSnap: (snap: BossRaidHudSnap) => void,
-    onOpenSpellcast: () => void,
+    onSnap: (snap: BossBattleHudSnap) => void,
     onFloatText: (ev: RaidFloatText) => void,
     onFinish: (summary: {
       victory: boolean;
@@ -162,33 +131,49 @@ export class BossRaid3DEngine {
     this.canvas = canvas;
     this.subjectId = subjectId;
     this.onSnap = onSnap;
-    this.onOpenSpellcast = onOpenSpellcast;
     this.onFloatText = onFloatText;
     this.onFinish = onFinish;
 
     this.renderer = createStylizedRenderer(canvas);
     this.scene = new THREE.Scene();
     setupSunlitLighting(this.scene, {
-      skyTop: '#244A78',
-      skyMid: '#70B0DC',
-      skyBottom: '#FFDAA3',
-      fogColor: 0xb7d4e8,
-      fogDensity: 0.009,
-      sunPos: [16, 28, 16],
+      skyTop: '#4A9EE2',
+      skyMid: '#9FD3F7',
+      skyBottom: '#FFF2D6',
+      fogColor: 0xcbe4f7,
+      fogDensity: 0.0065,
+      sunPos: [16, 28, 18],
       shadowBounds: 22,
     });
 
-    this.camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.2, 160);
+    // Warm front fill light so both Hero and Boss armor gleam crisply in daylight!
+    const frontFill = new THREE.DirectionalLight(0xfff5e4, 0.72);
+    frontFill.position.set(-10, 12, 18);
+    this.scene.add(frontFill);
+
+    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 160);
+    this.camera.position.copy(this.camPosTarget);
+    this.camera.lookAt(this.camLookCurrent);
+
     this.particles = new Particle3DSystem(this.scene);
 
-    this.buildColosseum();
-
-    void preloadModels(['hero_knight', 'boss_colossus', 'crystal_shrine', 'colosseum_arena']).then(() =>
-      this.spawnActors(skinId)
+    // Translucent 3D Hero Aegis Shield dome (visible when heroShield > 0)
+    this.shieldDome = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.55, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.26,
+      })
     );
+    this.shieldDome.position.set(this.heroHome.x, 1.15, this.heroHome.z);
+    this.scene.add(this.shieldDome);
 
-    window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', this.onKeyUp);
+    this.buildColosseum();
+    void preloadModels(['hero_knight', 'boss_colossus', 'colosseum_arena', 'crystal_shrine']).then(
+      () => this.spawnActors(skinId)
+    );
 
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
@@ -197,13 +182,20 @@ export class BossRaid3DEngine {
     this.emitSnap();
   }
 
+  private schedule(ms: number, fn: () => void): void {
+    const id = window.setTimeout(() => {
+      if (!this.disposed) fn();
+    }, ms);
+    this.timers.push(id);
+  }
+
   private emitFloat(worldPos: THREE.Vector3, text: string, color: string): void {
     const p = worldPos.clone().project(this.camera);
     if (p.z > 1) return;
     this.onFloatText({
       id: this.floatId++,
-      xPct: (p.x * 0.5 + 0.5) * 100,
-      yPct: (-p.y * 0.5 + 0.5) * 100,
+      xPct: Math.max(12, Math.min(88, (p.x * 0.5 + 0.5) * 100)),
+      yPct: Math.max(16, Math.min(80, (-p.y * 0.5 + 0.5) * 100)),
       text,
       color,
     });
@@ -212,101 +204,93 @@ export class BossRaid3DEngine {
   private buildColosseum(): void {
     const subj = SUBJECT_MAP[this.subjectId];
 
-    // Load our High-Craft Sculta Colosseum Arena (fluted columns, stone curb, bronze braziers, underside cliff)!
     void instantiateStaticModel('colosseum_arena', undefined, {
       centerXZ: true,
       restOnYZero: false,
     }).then((colModel) => {
       if (this.disposed) return;
       if (colModel) {
-        colModel.position.y = 0.0;
         this.scene.add(colModel);
       } else {
         const floor = new THREE.Mesh(
-          new THREE.CylinderGeometry(ARENA_RADIUS + 1.0, ARENA_RADIUS + 1.4, 1.6, 28),
+          new THREE.CylinderGeometry(14.5, 15, 1.4, 28),
           flatMat(0xd9ccb0, { roughness: 0.84 })
         );
-        floor.position.y = -0.8;
+        floor.position.y = -0.7;
         floor.receiveShadow = true;
         this.scene.add(floor);
       }
     });
 
-    // Ornate golden & subject-colored colosseum floor rune rings
+    // Sunstone Colosseum Floor Rings
     const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(ARENA_RADIUS - 0.8, ARENA_RADIUS - 0.35, 40),
-      new THREE.MeshBasicMaterial({ color: 0xf5b731, side: THREE.DoubleSide })
+      new THREE.RingGeometry(12.2, 12.6, 40),
+      new THREE.MeshBasicMaterial({ color: 0xe5b858, side: THREE.DoubleSide })
     );
     outerRing.rotation.x = -Math.PI / 2;
     outerRing.position.y = 0.04;
     this.scene.add(outerRing);
 
     const innerSeal = new THREE.Mesh(
-      new THREE.RingGeometry(4.4, 4.85, 32),
+      new THREE.RingGeometry(4.2, 4.65, 32),
       new THREE.MeshBasicMaterial({
         color: subj.accentNum,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.55,
       })
     );
     innerSeal.rotation.x = -Math.PI / 2;
     innerSeal.position.y = 0.04;
     this.scene.add(innerSeal);
 
-    // Classical Arched Sandstone Colosseum Back Gallery & Hanging Royal Gold Banners (Matches Reference Image 3!)
-    const wallMat = flatMat(0xd4c3a3, { roughness: 0.86 });
-    const trimStoneMat = flatMat(0xbda987, { roughness: 0.88 });
-    const bannerMat = flatMat(0xd49b2a, { roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
-    const archCount = 7;
+    // Classical Arched Sandstone Colosseum Gallery + Royal Golden Banners
+    const wallMat = flatMat(0xd9c9aa, { roughness: 0.85 });
+    const trimMat = flatMat(0xc4b18e, { roughness: 0.88 });
+    const bannerMat = flatMat(0xdca029, { roughness: 0.52, metalness: 0.25, side: THREE.DoubleSide });
+    const archCount = 9;
     for (let i = 0; i < archCount; i++) {
-      const a = Math.PI + ((i + 0.5) / archCount) * Math.PI; // Back semicircle behind boss
-      const rx = Math.cos(a) * 14.3;
-      const rz = Math.sin(a) * 14.3;
+      const a = Math.PI * 0.85 + ((i + 0.5) / archCount) * (Math.PI * 1.3);
       const wallSeg = new THREE.Group();
-      wallSeg.position.set(rx, 0, rz);
+      wallSeg.position.set(Math.cos(a) * 14.3, 0, Math.sin(a) * 14.3);
       wallSeg.lookAt(0, 0, 0);
 
-      // Left & right stone piers + overhead arch lintel
-      const pierL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.4, 1.0), wallMat);
-      pierL.position.set(-2.3, 2.7, 0);
+      const pierL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.6, 1.0), wallMat);
+      pierL.position.set(-2.3, 2.8, 0);
       const pierR = pierL.clone();
       pierR.position.x = 2.3;
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.75, 1.25), trimStoneMat);
-      cornice.position.set(0, 5.65, 0);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.78, 1.25), trimMat);
+      cornice.position.set(0, 5.85, 0);
       const parapet = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.15, 0.75), wallMat);
       parapet.position.set(0, 0.58, 0);
+      wallSeg.add(pierL, pierR, cornice, parapet);
 
-      // Hanging Golden Royal Banner on alternating piers
       if (i % 2 === 0) {
-        const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 2.65), bannerMat);
-        banner.position.set(-2.3, 3.35, 0.56);
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.7), bannerMat);
+        banner.position.set(-2.3, 3.4, 0.56);
         wallSeg.add(banner);
       }
-
-      wallSeg.add(pierL, pierR, cornice, parapet);
       this.scene.add(wallSeg);
     }
 
-    // Distant floating sunlit waterfall island visible beyond the Colosseum arches!
+    // Distant sunlit floating island with waterfall framed through the stone arches
     const distIsl = new THREE.Group();
-    const distTop = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 4.6, 1.4, 8), flatMat(0x52ad45));
-    const distBot = new THREE.Mesh(new THREE.ConeGeometry(4.6, 8.5, 8), flatMat(0x7c6450));
+    const distTop = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 4.4, 1.3, 8), flatMat(0x52ad45));
+    const distBot = new THREE.Mesh(new THREE.ConeGeometry(4.4, 8.2, 8), flatMat(0x7c6450));
     distBot.rotation.x = Math.PI;
-    distBot.position.y = -4.95;
+    distBot.position.y = -4.75;
     const distFall = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 12, 0.4),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+      new THREE.BoxGeometry(1.4, 12, 0.35),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.86 })
     );
-    distFall.position.set(0, -5.5, 4.4);
+    distFall.position.set(0, -5.5, 4.2);
     distIsl.add(distTop, distBot, distFall);
-    distIsl.position.set(22, 3.2, -32);
+    distIsl.position.set(16, 2.8, -32);
     this.scene.add(distIsl);
 
-    // Floating sunlit clouds
     for (let i = 0; i < 7; i++) {
-      const cl = createCloudMesh(1.35 + (i % 3) * 0.4);
-      cl.position.set(-28 + i * 9.5, 9 + (i % 3) * 2.5, -20 - (i % 3) * 5);
+      const cl = createCloudMesh(1.3 + (i % 3) * 0.4);
+      cl.position.set(-28 + i * 9.5, 9.5 + (i % 3) * 2.2, -22 - (i % 3) * 4);
       this.scene.add(cl);
       this.clouds.push(cl);
     }
@@ -314,16 +298,15 @@ export class BossRaid3DEngine {
 
   private async spawnActors(skinId: HeroSkinId): Promise<void> {
     const subj = SUBJECT_MAP[this.subjectId];
-    const [hero, boss, shardModel] = await Promise.all([
-      instantiateHeroActor(skinId, 1.95),
+    const [hero, boss] = await Promise.all([
+      instantiateHeroActor(skinId, 2.15),
       instantiateMonsterActor('boss_colossus', 'boss', {
-        targetHeight: 4.3,
+        targetHeight: 4.35,
         primaryHex: subj.bossPrimaryNum,
         accentHex: subj.bossSecondaryNum,
         capeHex: subj.accentNum,
         defaultClip: 'idle',
       }),
-      instantiateStaticModel('crystal_shrine', 1.45),
     ]);
     if (this.disposed) {
       hero.dispose();
@@ -332,626 +315,265 @@ export class BossRaid3DEngine {
     }
 
     this.heroActor = hero;
-    this.heroActor.group.position.copy(this.heroPos);
+    this.heroActor.group.position.copy(this.heroHome);
+    this.heroActor.group.lookAt(this.bossHome.x, 0, this.bossHome.z);
     this.scene.add(this.heroActor.group);
 
     this.bossActor = boss;
-    this.bossActor.group.position.copy(this.bossPos);
-    // Add floating subject-accent boss aura ring at boss feet
-    const bossAura = new THREE.Mesh(
-      new THREE.RingGeometry(1.75, 2.1, 28),
-      new THREE.MeshBasicMaterial({ color: subj.accentNum, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
-    );
-    bossAura.rotation.x = -Math.PI / 2;
-    bossAura.position.y = 0.08;
-    this.bossActor.group.add(bossAura);
+    this.bossActor.group.position.copy(this.bossHome);
+    this.bossActor.group.lookAt(this.heroHome.x, 0, this.heroHome.z);
     this.scene.add(this.bossActor.group);
 
-    this.shardTemplate = shardModel;
-    this.spawnManaShard();
-    this.spawnManaShard();
     this.emitSnap();
   }
 
-  private spawnManaShard(): void {
-    if (this.shards.length >= 4) return;
-    const angle = Math.random() * Math.PI * 2;
-    const r = 4.2 + Math.random() * (ARENA_RADIUS - 5.8);
-    const pos = new THREE.Vector3(Math.cos(angle) * r, 0, Math.sin(angle) * r);
-    // Keep slightly clear of hero instant pickup
-    if (pos.distanceTo(this.heroPos) < 3.0) {
-      pos.x = -pos.x;
-      pos.z = -pos.z;
-    }
-
-    let mesh: THREE.Object3D;
-    if (this.shardTemplate) {
-      mesh = this.shardTemplate.clone(true);
-    } else {
-      mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.55, 0),
-        flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.8 })
-      );
-      mesh.position.y = 0.9;
-    }
-    mesh.position.set(pos.x, 0.1, pos.z);
+  private spawnEnergyBeam(from: THREE.Vector3, to: THREE.Vector3, colorHex: number, radius = 0.24): void {
+    const len = Math.max(0.5, from.distanceTo(to));
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius * 0.6, len, 10),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 })
+    );
+    mesh.position.copy(from).lerp(to, 0.5);
+    mesh.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      to.clone().sub(from).normalize()
+    );
     this.scene.add(mesh);
-    this.particles.shockwave(pos.clone().setY(0.15), 0x38bdf8, 2.2, 0.35);
-    this.shards.push({ mesh, pos });
+    this.beams.push({ mesh, life: 0.52, maxLife: 0.52 });
   }
 
-  private onKeyDown = (e: KeyboardEvent) => {
-    const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
-      if (!this.modalPaused) e.preventDefault();
-    }
-    this.keys.add(k);
-    if (this.modalPaused || this.paused || this.finished) return;
-
-    if (k === ' ' || k === 'shift') {
-      this.triggerDash();
-    } else if (k === 'e' || k === 'q') {
-      this.tryOpenSpellcast();
-    } else if (k === 'p') {
-      this.togglePause();
-    }
-  };
-
-  private onKeyUp = (e: KeyboardEvent) => {
-    this.keys.delete(e.key.toLowerCase());
-  };
-
-  triggerDash(): void {
-    if (this.dashCooldown > 0 || this.dashTimer > 0) return;
-    this.dashTimer = 0.24;
-    this.dashCooldown = this.dashMaxCd;
-    this.invulnTimer = Math.max(this.invulnTimer, 0.38);
-    this.particles.burst(this.heroPos.clone().setY(0.9), 0x38bdf8, 16, 7.5, 0.85);
-    sfx.dash();
-  }
-
-  tryOpenSpellcast(): void {
-    if (this.manaShards < MANA_SHARDS_REQUIRED || this.modalPaused || this.finished) return;
-    this.modalPaused = true;
-    this.keys.clear();
-    sfx.click();
-    this.onOpenSpellcast();
-  }
-
-  setModalPaused(v: boolean): void {
-    this.modalPaused = v;
-    if (v) this.keys.clear();
-  }
-
-  togglePause(): void {
-    if (this.finished) return;
-    this.paused = !this.paused;
-    this.emitSnap();
+  private resetCameraHome(): void {
+    this.camPosTarget.set(-6.8, 5.5, 12.2);
+    this.camLookTarget.set(0.2, 1.85, -1.0);
   }
 
   /**
-   * Called after player finishes the Spellcast Quiz Burst!
-   * Fast right answers (< 6s) trigger a devastating CRITICAL HIT + 2.4s Boss Stagger!
+   * Resolves a full cinematic Turn-Based RPG round after the player answers a Cambridge question!
    */
-  resolveSpellcast(isCorrect: boolean, isCrit: boolean): void {
-    this.manaShards = 0;
+  resolvePlayerTurn(move: BattleMoveId, isCorrect: boolean, isCrit: boolean): void {
+    if (this.phaseState !== 'player_pick') return;
+    this.phaseState = 'animating';
+    if (this.spellCooldown > 0) this.spellCooldown = Math.max(0, this.spellCooldown - 1);
 
     if (isCorrect) {
-      const dmg = isCrit ? 265 : 165;
-      this.bossHp = Math.max(0, this.bossHp - dmg);
-      this.score += isCrit ? 340 : 210;
-      if (isCrit) {
-        this.critsLanded += 1;
-        this.bossStaggerTimer = 2.5;
-        this.warningText = 'CRITICAL RELIC STAGGER! Boss stunned for 2.5s!';
-        this.warningTimer = 2.4;
-      } else {
-        this.heroHp = Math.min(HERO_MAX_HP, this.heroHp + 10);
-      }
+      if (move === 'strike' || move === 'spell') {
+        if (move === 'spell') this.spellCooldown = 2;
+        const baseDmg = move === 'spell' ? 145 : 105;
+        const dmg = isCrit ? Math.round(baseDmg * 1.55) : baseDmg;
+        this.bossHp = Math.max(0, this.bossHp - dmg);
+        this.score += isCrit ? 320 : 210;
+        if (isCrit) {
+          this.critsLanded += 1;
+          this.bossStaggered = true;
+        }
 
-      // Direct Hero-to-Boss 3D Relic Energy Beam + Impact Sky Flash (Matches Reference Image 3!)
-      const beamCol = isCrit ? 0xfde047 : 0x38bdf8;
-      const startPt = this.heroPos.clone().setY(1.35);
-      const endPt = this.bossPos.clone().setY(2.35);
-      const beamLen = Math.max(0.5, startPt.distanceTo(endPt));
-      const directBeam = new THREE.Mesh(
-        new THREE.CylinderGeometry(isCrit ? 0.34 : 0.22, isCrit ? 0.16 : 0.12, beamLen, 10),
-        new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.92 })
-      );
-      directBeam.position.copy(startPt).lerp(endPt, 0.5);
-      directBeam.quaternion.setFromUnitVectors(
-        new THREE.Vector3(0, 1, 0),
-        endPt.clone().sub(startPt).normalize()
-      );
-      this.scene.add(directBeam);
-      this.spellBeams.push({ mesh: directBeam, life: 0.48 });
+        // Dynamic Hero Attack Camera Zoom!
+        this.camPosTarget.set(-2.5, 4.4, 8.2);
+        this.camLookTarget.set(this.bossHome.x, 2.4, this.bossHome.z);
+        this.heroActor?.playOneShot('attack', 0.65, 0.06);
 
-      const skyBeam = new THREE.Mesh(
-        new THREE.CylinderGeometry(isCrit ? 1.55 : 0.95, isCrit ? 2.1 : 1.3, 20, 12),
-        new THREE.MeshBasicMaterial({ color: beamCol, transparent: true, opacity: 0.55 })
-      );
-      skyBeam.position.set(this.bossPos.x, 10, this.bossPos.z);
-      this.scene.add(skyBeam);
-      this.spellBeams.push({ mesh: skyBeam, life: 0.38 });
+        const beamColor = isCrit ? 0xfde047 : move === 'spell' ? 0x38bdf8 : 0x60a5fa;
+        this.spawnEnergyBeam(
+          this.heroHome.clone().setY(1.45),
+          this.bossHome.clone().setY(2.3),
+          beamColor,
+          isCrit ? 0.34 : 0.22
+        );
+        this.particles.burst(
+          this.bossHome.clone().setY(2.2),
+          beamColor,
+          isCrit ? 36 : 22,
+          isCrit ? 11 : 8,
+          isCrit ? 1.35 : 1.0
+        );
+        this.particles.shockwave(this.bossHome.clone().setY(0.2), beamColor, isCrit ? 6.5 : 4.2, 0.5);
+        this.shake = isCrit ? 0.55 : 0.3;
 
-      this.particles.burst(
-        this.bossPos.clone().setY(2.0),
-        beamCol,
-        isCrit ? 40 : 24,
-        isCrit ? 12 : 8.5,
-        isCrit ? 1.45 : 1.05
-      );
-      this.particles.shockwave(this.bossPos.clone().setY(0.25), beamCol, isCrit ? 7.5 : 5.0, 0.55);
-      this.shake = isCrit ? 0.72 : 0.4;
-
-      this.heroActor?.playOneShot('attack', 0.52, 0.06);
-      this.bossActor?.flashHit(0.30);
-      this.bossActor?.playOneShot(this.bossHp <= 0 ? 'fall' : 'hit', this.bossHp <= 0 ? 2.5 : 0.65, 0.06);
-
-      this.emitFloat(
-        this.bossPos.clone().setY(4.2),
-        isCrit ? `CRIT -${dmg}! STAGGER!` : `-${dmg}`,
-        isCrit ? '#FDE047' : '#7DD3FC'
-      );
-
-      // Update boss phase based on remaining HP
-      const hpRatio = this.bossHp / BOSS_MAX_HP;
-      const nextPhase: 1 | 2 | 3 = hpRatio <= 0.34 ? 3 : hpRatio <= 0.67 ? 2 : 1;
-      if (nextPhase > this.bossPhase && this.bossHp > 0) {
-        this.bossPhase = nextPhase;
-        this.warningText =
-          nextPhase === 2
-            ? 'PHASE 2 UNLEASHED — Boss adds Crimson Cleave Beams!'
-            : 'PHASE 3 ENRAGED — Watch out for Rapid Relic Barrages!';
-        this.warningTimer = 3.0;
-        this.particles.shockwave(this.bossPos.clone().setY(0.3), 0xef5b3b, 9.5, 0.65);
-        sfx.meteor();
-      } else {
+        this.bossActor?.flashHit(0.28);
+        this.bossActor?.playOneShot(this.bossHp <= 0 ? 'fall' : 'hit', this.bossHp <= 0 ? 2.5 : 0.7, 0.06);
         sfx.hitEnemy(isCrit);
-      }
 
-      if (this.bossHp <= 0) {
-        this.score += 650 + this.heroHp * 5;
-        this.bossActor?.play('fall', 0.08);
-        // Let the boss fall animation play briefly before finishing!
-        this.finished = true;
-        sfx.victory();
-        window.setTimeout(() => {
-          this.onFinish({
-            victory: true,
-            score: this.score,
-            bossPhaseReached: this.bossPhase,
-            critsLanded: this.critsLanded,
-          });
-        }, 1250);
+        this.emitFloat(
+          this.bossHome.clone().setY(4.3),
+          isCrit ? `-${dmg} CRIT!` : `-${dmg}`,
+          isCrit ? '#F59E0B' : '#2563EB'
+        );
+
+        // Check Boss Phase Transitions
+        const prevPhase = this.bossPhase;
+        const pct = this.bossHp / BOSS_MAX_HP;
+        if (pct <= 0.34) this.bossPhase = 3;
+        else if (pct <= 0.67) this.bossPhase = 2;
+        if (this.bossPhase > prevPhase) {
+          this.particles.shockwave(this.bossHome.clone().setY(0.25), 0xf97316, 8, 0.6);
+        }
+
+        this.statusBanner = isCrit
+          ? `CRITICAL HIT (-${dmg})! Boss staggered and skips its turn!`
+          : `${move === 'spell' ? 'Power Spell' : 'Quick Strike'} hit for ${dmg} DMG!`;
+      } else if (move === 'guard') {
+        const shieldGain = isCrit ? 65 : 45;
+        const sparkDmg = isCrit ? 75 : 50;
+        this.heroShield = Math.min(100, this.heroShield + shieldGain);
+        this.bossHp = Math.max(0, this.bossHp - sparkDmg);
+        this.score += isCrit ? 220 : 150;
+        if (isCrit) this.critsLanded += 1;
+
+        this.camPosTarget.set(-6.8, 4.2, 8.8);
+        this.camLookTarget.set(this.heroHome.x, 1.5, this.heroHome.z);
+        this.heroActor?.playOneShot('jump', 0.5, 0.06);
+        this.particles.shockwave(this.heroHome.clone().setY(0.2), 0x38bdf8, 4.5, 0.45);
+        this.spawnEnergyBeam(
+          this.heroHome.clone().setY(1.3),
+          this.bossHome.clone().setY(2.1),
+          0x34d399,
+          0.16
+        );
+        this.bossActor?.flashHit(0.2);
+        sfx.shield();
+        this.emitFloat(this.heroHome.clone().setY(2.8), `+${shieldGain} SHIELD`, '#0284C7');
+        this.emitFloat(this.bossHome.clone().setY(4.0), `-${sparkDmg}`, '#10B981');
+        this.statusBanner = `Aegis Guard raised (+${shieldGain} Shield) & countered for ${sparkDmg} DMG!`;
+      } else {
+        // Heal
+        const healAmt = isCrit ? 68 : 48;
+        this.heroHp = Math.min(HERO_MAX_HP, this.heroHp + healAmt);
+        this.heroShield = Math.min(100, this.heroShield + 15);
+        this.score += isCrit ? 200 : 140;
+        if (isCrit) this.critsLanded += 1;
+
+        this.camPosTarget.set(-6.8, 4.2, 8.8);
+        this.camLookTarget.set(this.heroHome.x, 1.5, this.heroHome.z);
+        this.particles.burst(this.heroHome.clone().setY(1.2), 0x34d399, 24, 6.5, 0.9);
+        this.particles.shockwave(this.heroHome.clone().setY(0.2), 0x10b981, 4.2, 0.45);
+        sfx.heal();
+        this.emitFloat(this.heroHome.clone().setY(2.9), `+${healAmt} HP`, '#10B981');
+        this.statusBanner = `Relic Mend restored +${healAmt} HP and +15 Shield!`;
       }
     } else {
-      // Backfire counter damage
-      this.damageHero(10);
-      this.bossActor?.play('attack', 0.08);
-      this.emitFloat(this.heroPos.clone().setY(2.2), 'SPELL MISFIRE -10', '#EF5B3B');
+      // Missed quiz question — spell fizzles
+      this.heroActor?.playOneShot('hit', 0.45, 0.06);
+      this.emitFloat(this.heroHome.clone().setY(2.6), 'SPELL FIZZLED!', '#EF4444');
+      this.statusBanner = 'Incorrect answer — your spell fizzled! Brace for the Boss attack!';
     }
 
     this.emitSnap();
-  }
 
-  private damageHero(amount: number): void {
-    if (this.invulnTimer > 0 || this.finished) return;
-    this.heroHp = Math.max(0, this.heroHp - amount);
-    this.invulnTimer = 0.85;
-    this.shake = 0.48;
-    this.heroActor?.flashHit(0.2);
-    this.heroActor?.play('hit', 0.08);
-    this.particles.burst(this.heroPos.clone().setY(1.0), 0xef5b3b, 16, 7, 0.85);
-    this.emitFloat(this.heroPos.clone().setY(2.2), `-${amount} HP`, '#FF8A70');
-    sfx.wrong();
-    if (this.heroHp <= 0) {
-      this.finished = true;
-      this.heroActor?.play('fall', 0.08);
-      sfx.defeat();
-      window.setTimeout(() => {
+    // Check Boss Defeat!
+    if (this.bossHp <= 0) {
+      this.phaseState = 'ended';
+      this.score += 550;
+      this.statusBanner = `${SUBJECT_MAP[this.subjectId].bossName} defeated!`;
+      this.emitSnap();
+      sfx.victory();
+      this.schedule(1350, () => {
         this.onFinish({
-          victory: false,
+          victory: true,
           score: this.score,
           bossPhaseReached: this.bossPhase,
           critsLanded: this.critsLanded,
         });
-      }, 950);
+      });
+      return;
     }
+
+    // Schedule Boss Counter-Turn after Hero animation settles
+    this.schedule(950, () => this.resolveBossTurn());
   }
 
-  private spawnCircleTelegraph(targetPos: THREE.Vector3, radius: number, duration: number): void {
-    const outerGeo = new THREE.RingGeometry(radius - 0.22, radius, 36);
-    outerGeo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(
-      outerGeo,
-      new THREE.MeshBasicMaterial({ color: 0xef5b3b, side: THREE.DoubleSide })
-    );
-    mesh.position.set(targetPos.x, 0.08, targetPos.z);
-
-    const fillGeo = new THREE.CircleGeometry(radius, 36);
-    fillGeo.rotateX(-Math.PI / 2);
-    const fillMesh = new THREE.Mesh(
-      fillGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xef5b3b,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.32,
-      })
-    );
-    fillMesh.position.set(targetPos.x, 0.07, targetPos.z);
-    fillMesh.scale.setScalar(0.05);
-
-    this.scene.add(mesh, fillMesh);
-    this.telegraphs.push({
-      kind: 'circle',
-      mesh,
-      fillMesh,
-      pos: targetPos.clone(),
-      angle: 0,
-      radius,
-      length: 0,
-      width: 0,
-      elapsed: 0,
-      duration,
-    });
-  }
-
-  private spawnBeamTelegraph(duration: number): void {
-    const dir = this.heroPos.clone().sub(this.bossPos).setY(0).normalize();
-    const angle = Math.atan2(dir.x, dir.z);
-    const length = 18;
-    const width = 2.8;
-
-    const geo = new THREE.PlaneGeometry(width, length);
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(0, 0, length / 2);
-
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({
-        color: 0xef5b3b,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.22,
-      })
-    );
-    mesh.position.set(this.bossPos.x, 0.08, this.bossPos.z);
-    mesh.rotation.y = angle;
-
-    const fillMesh = new THREE.Mesh(
-      geo.clone(),
-      new THREE.MeshBasicMaterial({
-        color: 0xf97316,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.45,
-      })
-    );
-    fillMesh.position.set(this.bossPos.x, 0.09, this.bossPos.z);
-    fillMesh.rotation.y = angle;
-    fillMesh.scale.set(0.1, 1, 1);
-
-    this.scene.add(mesh, fillMesh);
-    this.telegraphs.push({
-      kind: 'beam',
-      mesh,
-      fillMesh,
-      pos: this.bossPos.clone(),
-      angle,
-      radius: 0,
-      length,
-      width,
-      elapsed: 0,
-      duration,
-    });
-  }
-
-  private spawnShockwaveAttack(): void {
-    const geo = new THREE.RingGeometry(0.82, 1.0, 40);
-    geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({
-        color: 0xf97316,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.88,
-      })
-    );
-    mesh.position.set(this.bossPos.x, 0.25, this.bossPos.z);
-    mesh.scale.setScalar(1.2);
-    this.scene.add(mesh);
-    this.waves.push({
-      mesh,
-      radius: 1.2,
-      maxRadius: ARENA_RADIUS + 1.5,
-      speed: this.bossPhase === 3 ? 10.5 : 8.2,
-      hitPlayer: false,
-    });
-    sfx.meteor();
-  }
-
-  private launchNextBossPattern(): void {
-    this.attackCounter += 1;
-    this.bossActor?.playOneShot('attack', 0.76, 0.08);
-    const dur = this.bossPhase === 3 ? 0.95 : this.bossPhase === 2 ? 1.15 : 1.35;
-
-    if (this.attackCounter % 3 === 0) {
-      this.spawnShockwaveAttack();
-      this.warningText = 'RELIC SHOCKWAVE! Press SPACE to Dash through the orange ring!';
-      this.warningTimer = 1.8;
-    } else if (this.bossPhase >= 2 && this.attackCounter % 2 === 0) {
-      this.spawnBeamTelegraph(dur);
-      this.warningText = 'CRIMSON CLEAVE! Evade the glowing floor corridor!';
-      this.warningTimer = 1.5;
-    } else {
-      // Meteor Slam Circles (1 in Phase 1, 2 in Phase 2, 3 in Phase 3!)
-      this.spawnCircleTelegraph(this.heroPos.clone(), 3.2, dur);
-      if (this.bossPhase >= 2) {
-        const off = new THREE.Vector3((Math.random() - 0.5) * 9, 0, (Math.random() - 0.5) * 9);
-        this.spawnCircleTelegraph(off, 3.0, dur + 0.15);
-      }
-      if (this.bossPhase === 3) {
-        const off2 = new THREE.Vector3((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10);
-        this.spawnCircleTelegraph(off2, 3.0, dur + 0.28);
-      }
-    }
-  }
-
-  private update(dt: number): void {
-    if (this.paused || this.modalPaused) return;
-
-    // Keep animating actors even during victory/defeat finish delay!
-    this.heroActor?.update(dt, this.elapsed, 1, 0);
-    this.bossActor?.update(dt, this.elapsed);
-
-    if (this.finished) return;
-
-    if (this.warningTimer > 0) {
-      this.warningTimer -= dt;
-      if (this.warningTimer <= 0) this.warningText = null;
+  private resolveBossTurn(): void {
+    if (this.bossStaggered) {
+      this.bossStaggered = false;
+      this.resetCameraHome();
+      this.turn += 1;
+      this.phaseState = 'player_pick';
+      this.statusBanner = 'Boss recovered from Stagger — Your turn! Pick your next move!';
+      this.emitSnap();
+      return;
     }
 
-    // 1. Hero 360° WASD Movement + Invulnerable Space Dash
-    let ix = 0;
-    let iz = 0;
-    if (this.keys.has('w') || this.keys.has('arrowup')) iz -= 1;
-    if (this.keys.has('s') || this.keys.has('arrowdown')) iz += 1;
-    if (this.keys.has('a') || this.keys.has('arrowleft')) ix -= 1;
-    if (this.keys.has('d') || this.keys.has('arrowright')) ix += 1;
+    // Cinematic Boss Windup & Strike!
+    this.camPosTarget.set(-4.0, 5.4, 11.4);
+    this.camLookTarget.set(this.heroHome.x * 0.5, 1.8, this.heroHome.z * 0.4);
+    this.bossActor?.playOneShot('attack', 0.78, 0.06);
 
-    const moving = ix !== 0 || iz !== 0;
-    if (moving) {
-      const len = Math.hypot(ix, iz);
-      ix /= len;
-      iz /= len;
-      this.dashDir.set(ix, 0, iz);
-      const targetAngle = Math.atan2(ix, iz);
-      this.heroFacing = lerpAngle(this.heroFacing, targetAngle, dt * 16);
-    }
+    const rawDmg = this.bossPhase === 3 ? 44 : this.bossPhase === 2 ? 34 : 26;
+    const absorbed = Math.min(this.heroShield, rawDmg);
+    this.heroShield -= absorbed;
+    const hpLoss = rawDmg - absorbed;
+    this.heroHp = Math.max(0, this.heroHp - hpLoss);
 
-    if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-
-    const baseSpeed = 8.4;
-    if (this.dashTimer > 0) {
-      this.dashTimer -= dt;
-      this.heroPos.addScaledVector(this.dashDir, baseSpeed * 2.85 * dt);
-      this.heroActor?.play('run', 0.06);
-      if (Math.random() < 0.65) {
-        this.particles.burst(this.heroPos.clone().setY(0.45), 0x38bdf8, 2, 2.2, 0.55);
-      }
-    } else if (moving) {
-      this.heroPos.x += ix * baseSpeed * dt;
-      this.heroPos.z += iz * baseSpeed * dt;
-      this.heroActor?.play('run', 0.1);
-      if (Math.random() < 0.22) {
-        this.particles.burst(this.heroPos.clone().setY(0.18), 0xe2d6be, 1, 1.4, 0.35);
-      }
-    } else {
-      this.heroActor?.play('idle', 0.14);
-    }
-
-    // Keep hero inside colosseum & outside boss body radius
-    const distCenter = Math.hypot(this.heroPos.x, this.heroPos.z);
-    if (distCenter > ARENA_RADIUS - 0.85) {
-      const s = (ARENA_RADIUS - 0.85) / distCenter;
-      this.heroPos.x *= s;
-      this.heroPos.z *= s;
-    }
-    const toHero = this.heroPos.clone().sub(this.bossPos).setY(0);
-    if (toHero.length() < 2.2 && toHero.length() > 0.01) {
-      toHero.normalize().multiplyScalar(2.2);
-      this.heroPos.x = this.bossPos.x + toHero.x;
-      this.heroPos.z = this.bossPos.z + toHero.z;
-    }
-
-    if (this.heroActor) {
-      this.heroActor.group.position.copy(this.heroPos);
-      this.heroActor.group.rotation.y = this.heroFacing;
-      // Dynamic dash stretch & sprint momentum lean
-      const targetScaleY = this.dashTimer > 0 ? 0.90 : 1.0;
-      const targetScaleZ = this.dashTimer > 0 ? 1.16 : 1.0;
-      this.heroActor.group.scale.lerp(new THREE.Vector3(1, targetScaleY, targetScaleZ), Math.min(1, dt * 16));
-      this.heroActor.group.visible = this.invulnTimer <= 0 || Math.floor(this.elapsed * 20) % 2 === 0;
-    }
-
-    // 2. Boss AI, Smooth Turn Facing & Phase Attacks
-    if (this.bossStaggerTimer > 0) {
-      this.bossStaggerTimer = Math.max(0, this.bossStaggerTimer - dt);
-    } else {
-      const lookDir = this.heroPos.clone().sub(this.bossPos).setY(0);
-      const dist = lookDir.length();
-      this.bossFacing = lerpAngle(this.bossFacing, Math.atan2(lookDir.x, lookDir.z), dt * 6.5);
-      if (dist > 6.5) {
-        lookDir.divideScalar(dist);
-        const bossSpd = this.bossPhase === 3 ? 2.6 : 1.75;
-        this.bossPos.addScaledVector(lookDir, bossSpd * dt);
-        this.bossActor?.play('walk', 0.16);
-      } else {
-        this.bossActor?.play('idle', 0.18);
-      }
-
-      this.bossAttackCd -= dt;
-      if (this.bossAttackCd <= 0) {
-        this.launchNextBossPattern();
-        this.bossAttackCd = this.bossPhase === 3 ? 2.1 : this.bossPhase === 2 ? 2.7 : 3.2;
-      }
-    }
-
-    if (this.bossActor) {
-      this.bossActor.group.position.copy(this.bossPos);
-      this.bossActor.group.rotation.y = this.bossFacing;
-    }
-
-    // 3. Collect Mana Shards!
-    this.shardSpawnTimer -= dt;
-    if (this.shardSpawnTimer <= 0) {
-      this.spawnManaShard();
-      this.shardSpawnTimer = 2.6;
-    }
-    for (let i = this.shards.length - 1; i >= 0; i--) {
-      const sh = this.shards[i];
-      sh.mesh.rotation.y += dt * 2.4;
-      sh.mesh.position.y = 0.15 + Math.sin(this.elapsed * 3.5 + i) * 0.2;
-      if (this.heroPos.distanceTo(sh.pos) < 1.55) {
-        this.scene.remove(sh.mesh);
-        this.shards.splice(i, 1);
-        this.manaShards = Math.min(MANA_SHARDS_REQUIRED, this.manaShards + 1);
-        this.score += 35;
-        this.particles.burst(sh.pos.clone().setY(1.0), 0x38bdf8, 12, 6, 0.8);
-        sfx.coin();
-        if (this.manaShards >= MANA_SHARDS_REQUIRED) {
-          this.emitFloat(this.heroPos.clone().setY(2.4), 'SPELL READY! [E]', '#7DD3FC');
-          sfx.upgrade();
-        } else {
-          this.emitFloat(
-            this.heroPos.clone().setY(2.2),
-            `Shard ${this.manaShards}/${MANA_SHARDS_REQUIRED}`,
-            '#7DD3FC'
-          );
-        }
-        this.emitSnap();
-      }
-    }
-
-    // 4. Resolve Glowing Floor Telegraphs
-    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
-      const tg = this.telegraphs[i];
-      tg.elapsed += dt;
-      const pct = Math.min(1, tg.elapsed / tg.duration);
-
-      if (tg.kind === 'circle') {
-        tg.fillMesh.scale.setScalar(Math.max(0.05, pct));
-      } else {
-        tg.fillMesh.scale.set(Math.max(0.05, pct), 1, 1);
-      }
-
-      if (tg.elapsed >= tg.duration) {
-        if (tg.kind === 'circle') {
-          this.particles.burst(tg.pos.clone().setY(0.8), 0xf97316, 22, 9, 1.1);
-          this.particles.shockwave(tg.pos.clone().setY(0.15), 0xef5b3b, tg.radius, 0.42);
-          this.shake = Math.max(this.shake, 0.3);
-          if (Math.hypot(this.heroPos.x - tg.pos.x, this.heroPos.z - tg.pos.z) <= tg.radius) {
-            this.damageHero(18);
-          }
-        } else {
-          // Check hero inside rotated beam corridor
-          const relX = this.heroPos.x - tg.pos.x;
-          const relZ = this.heroPos.z - tg.pos.z;
-          const cos = Math.cos(-tg.angle);
-          const sin = Math.sin(-tg.angle);
-          const localX = relX * cos - relZ * sin;
-          const localZ = relX * sin + relZ * cos;
-          this.particles.burst(
-            tg.pos.clone().add(new THREE.Vector3(Math.sin(tg.angle) * 7, 1, Math.cos(tg.angle) * 7)),
-            0xef5b3b,
-            26,
-            10,
-            1.1
-          );
-          this.shake = Math.max(this.shake, 0.35);
-          if (Math.abs(localX) <= tg.width / 2 + 0.4 && localZ >= 0 && localZ <= tg.length) {
-            this.damageHero(22);
-          }
-        }
-
-        this.scene.remove(tg.mesh, tg.fillMesh);
-        tg.mesh.geometry.dispose();
-        tg.fillMesh.geometry.dispose();
-        (tg.mesh.material as THREE.Material).dispose();
-        (tg.fillMesh.material as THREE.Material).dispose();
-        this.telegraphs.splice(i, 1);
-      }
-    }
-
-    // 5. Update Expanding Boss Shockwaves (Dash through!)
-    for (let i = this.waves.length - 1; i >= 0; i--) {
-      const w = this.waves[i];
-      w.radius += w.speed * dt;
-      w.mesh.scale.setScalar(w.radius);
-      const heroD = Math.hypot(
-        this.heroPos.x - w.mesh.position.x,
-        this.heroPos.z - w.mesh.position.z
+    this.schedule(260, () => {
+      this.spawnEnergyBeam(
+        this.bossHome.clone().setY(2.2),
+        this.heroHome.clone().setY(1.3),
+        0xf97316,
+        0.26
       );
-      if (!w.hitPlayer && Math.abs(heroD - w.radius) < 0.72) {
-        w.hitPlayer = true;
-        this.damageHero(16);
-      }
-      if (w.radius >= w.maxRadius) {
-        this.scene.remove(w.mesh);
-        w.mesh.geometry.dispose();
-        (w.mesh.material as THREE.Material).dispose();
-        this.waves.splice(i, 1);
-      }
-    }
+      this.particles.burst(this.heroHome.clone().setY(1.2), 0xf97316, 22, 8.5, 1.0);
+      this.particles.shockwave(this.heroHome.clone().setY(0.2), 0xef4444, 4.8, 0.45);
+      this.shake = 0.4;
+      this.heroActor?.flashHit(0.24);
+      this.heroActor?.playOneShot(this.heroHp <= 0 ? 'fall' : 'hit', 0.55, 0.06);
+      sfx.meteor();
 
-    // 6. Decay Hero Relic Spell Beams
-    for (let i = this.spellBeams.length - 1; i >= 0; i--) {
-      const sb = this.spellBeams[i];
-      sb.life -= dt;
-      (sb.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, sb.life / 0.45);
-      sb.mesh.scale.x = 1 + (0.45 - sb.life) * 1.4;
-      sb.mesh.scale.z = sb.mesh.scale.x;
-      if (sb.life <= 0) {
-        this.scene.remove(sb.mesh);
-        sb.mesh.geometry.dispose();
-        (sb.mesh.material as THREE.Material).dispose();
-        this.spellBeams.splice(i, 1);
-      }
-    }
+      this.emitFloat(
+        this.heroHome.clone().setY(2.9),
+        hpLoss === 0 ? `BLOCKED (${absorbed})!` : `-${hpLoss} HP`,
+        hpLoss === 0 ? '#0284C7' : '#EF4444'
+      );
 
-    // Cinematic Colosseum Follow Camera framing BOTH Hero & Giant Boss!
-    this.shake = Math.max(0, this.shake - dt * 2.4);
-    const sx = (Math.random() - 0.5) * this.shake;
-    const sy = (Math.random() - 0.5) * this.shake;
-    const midX = (this.heroPos.x + this.bossPos.x) * 0.35;
-    const midZ = (this.heroPos.z + this.bossPos.z) * 0.28;
-    this.camera.position.set(midX + sx, 8.4 + sy, midZ + 15.8);
-    this.camera.lookAt(midX * 0.85, 2.0, midZ - 2.6);
+      this.statusBanner =
+        hpLoss === 0
+          ? `Your Shield absorbed the entire ${rawDmg} DMG Boss strike!`
+          : absorbed > 0
+            ? `Shield blocked ${absorbed} DMG — Hero took ${hpLoss} DMG!`
+            : `${SUBJECT_MAP[this.subjectId].bossName} struck for ${hpLoss} DMG!`;
+      this.emitSnap();
+
+      if (this.heroHp <= 0) {
+        this.phaseState = 'ended';
+        this.emitSnap();
+        sfx.defeat();
+        this.schedule(1200, () => {
+          this.onFinish({
+            victory: false,
+            score: this.score,
+            bossPhaseReached: this.bossPhase,
+            critsLanded: this.critsLanded,
+          });
+        });
+        return;
+      }
+
+      this.schedule(780, () => {
+        this.resetCameraHome();
+        this.turn += 1;
+        this.phaseState = 'player_pick';
+        this.statusBanner = `Turn ${this.turn} — Choose a move and answer to cast!`;
+        this.emitSnap();
+      });
+    });
   }
 
   private emitSnap(): void {
     const subj = SUBJECT_MAP[this.subjectId];
     this.onSnap({
+      turn: this.turn,
+      phaseState: this.phaseState,
       heroHp: Math.round(this.heroHp),
       heroMaxHp: HERO_MAX_HP,
+      heroShield: Math.round(this.heroShield),
       bossName: subj.bossName,
       bossTitle: subj.bossTitle,
       bossHp: Math.round(this.bossHp),
       bossMaxHp: BOSS_MAX_HP,
       bossPhase: this.bossPhase,
-      bossStaggered: this.bossStaggerTimer > 0,
-      manaShards: this.manaShards,
-      manaRequired: MANA_SHARDS_REQUIRED,
-      spellReady: this.manaShards >= MANA_SHARDS_REQUIRED,
-      dashReadyPct: Math.round(((this.dashMaxCd - this.dashCooldown) / this.dashMaxCd) * 100),
+      bossStaggered: this.bossStaggered,
+      spellCooldown: this.spellCooldown,
       score: this.score,
       critsLanded: this.critsLanded,
-      paused: this.paused,
-      warningText: this.warningText,
+      statusBanner: this.statusBanner,
     });
   }
 
@@ -965,38 +587,68 @@ export class BossRaid3DEngine {
     this.camera.updateProjectionMatrix();
   }
 
+  private update(dt: number): void {
+    this.heroActor?.update(dt, this.elapsed, 0.25, 0);
+    this.bossActor?.update(dt, this.elapsed);
+    this.particles.update(dt);
+
+    // Subtle floating idle animation for Hero Aegis Shield dome
+    this.shieldDome.visible = this.heroShield > 0 && this.heroHp > 0;
+    this.shieldDome.rotation.y += dt * 0.7;
+    this.shieldDome.rotation.x += dt * 0.35;
+
+    // Decay energy spell beams
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.life -= dt;
+      (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.life / b.maxLife);
+      if (b.life <= 0) {
+        this.scene.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        (b.mesh.material as THREE.Material).dispose();
+        this.beams.splice(i, 1);
+      }
+    }
+
+    // Drift background clouds
+    for (const cl of this.clouds) {
+      cl.position.x += dt * 0.5;
+      if (cl.position.x > 34) cl.position.x = -34;
+    }
+
+    // Smooth cinematic camera lerp + impact shake
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    const sx = (Math.random() - 0.5) * this.shake;
+    const sy = (Math.random() - 0.5) * this.shake;
+    const swayX = Math.sin(this.elapsed * 0.55) * 0.35;
+
+    this.camera.position.lerp(
+      new THREE.Vector3(this.camPosTarget.x + swayX + sx, this.camPosTarget.y + sy, this.camPosTarget.z),
+      Math.min(1, dt * 4.5)
+    );
+    this.camLookCurrent.lerp(this.camLookTarget, Math.min(1, dt * 5.2));
+    this.camera.lookAt(this.camLookCurrent);
+  }
+
   start(): void {
     this.lastTime = performance.now();
-    const loop = (now: number) => {
+    const tick = (now: number) => {
+      if (this.disposed) return;
       const dt = Math.min((now - this.lastTime) / 1000, 0.05);
       this.lastTime = now;
       this.elapsed += dt;
-
       this.update(dt);
-      this.particles.update(dt);
-      for (const cl of this.clouds) {
-        cl.position.x += dt * 0.55;
-        if (cl.position.x > 32) cl.position.x = -32;
-      }
-
       this.renderer.render(this.scene, this.camera);
-
-      this.snapAcc += dt;
-      if (this.snapAcc >= 0.09) {
-        this.snapAcc = 0;
-        this.emitSnap();
-      }
-      this.raf = requestAnimationFrame(loop);
+      this.raf = requestAnimationFrame(tick);
     };
-    this.raf = requestAnimationFrame(loop);
+    this.raf = requestAnimationFrame(tick);
   }
 
   destroy(): void {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.timers.forEach((id) => window.clearTimeout(id));
     this.ro.disconnect();
-    window.removeEventListener('keydown', this.onKeyDown);
-    window.removeEventListener('keyup', this.onKeyUp);
     this.heroActor?.dispose();
     this.bossActor?.dispose();
     this.particles.dispose();

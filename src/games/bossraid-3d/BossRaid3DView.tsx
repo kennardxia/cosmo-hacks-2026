@@ -2,33 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
-  Coins,
-  Flame,
   Heart,
-  Pause,
-  Play,
+  Shield,
   Sparkles,
+  Swords,
   XCircle,
   Zap,
 } from 'lucide-react';
-import type { GameSessionResult, PlayerProgress, Question, SubjectId, YearTierId } from '../../types';
-import { SUBJECT_MAP, YEAR_TIER_MAP, computeRank } from '../../config/subjects';
+import type { GameSessionResult, GradeId, PlayerProgress, Question, SubjectId } from '../../types';
+import { GRADE_MAP, SUBJECT_MAP, computeRank } from '../../config/subjects';
+import { HERO_SKIN_MAP } from '../../config/skins';
 import { RandomQuestionDeck, type ShuffledQuestion } from '../../utils/quizPicker';
 import { sfx } from '../../utils/audio';
-import { DashSkillSvg, RelicSkillSvg } from '../../components/GameIcons';
 import {
   BOSS_MAX_HP,
   BossRaid3DEngine,
   HERO_MAX_HP,
-  MANA_SHARDS_REQUIRED,
-  type BossRaidHudSnap,
+  type BattleMoveId,
+  type BossBattleHudSnap,
   type RaidFloatText,
 } from './BossRaid3DEngine';
 
 interface BossRaid3DViewProps {
   subject: SubjectId;
-  yearTier: YearTierId;
+  grade: GradeId;
   deckTitle: string;
   weakSpotOnly: boolean;
   pool: Question[];
@@ -46,9 +45,16 @@ interface BossRaid3DViewProps {
 const CRIT_WINDOW_MS = 6000;
 const KEYS = ['A', 'B', 'C', 'D'] as const;
 
+const MOVE_META: Record<BattleMoveId, { label: string; desc: string }> = {
+  strike: { label: 'Quick Strike', desc: '105 DMG · <6s Crit 165 DMG + Stagger' },
+  spell: { label: 'Power Spell', desc: '145 DMG · <6s Crit 230 DMG + Stagger' },
+  guard: { label: 'Guard', desc: '+45 Shield + 50 Counter DMG' },
+  heal: { label: 'Heal', desc: '+48 HP + 15 Shield' },
+};
+
 export function BossRaid3DView({
   subject,
-  yearTier,
+  grade,
   deckTitle,
   weakSpotOnly,
   pool,
@@ -58,39 +64,40 @@ export function BossRaid3DView({
   onExit,
 }: BossRaid3DViewProps) {
   const subj = SUBJECT_MAP[subject];
-  const sylCode = subj.syllabuses[yearTier].code;
-  const pathwayLabel = YEAR_TIER_MAP[yearTier].pathwayName;
+  const gradeMeta = GRADE_MAP[grade];
+  const sylCode = subj.syllabuses[gradeMeta.tier].code;
   const rank = computeRank(progress.xp);
+  const heroSkin = HERO_SKIN_MAP[progress.equippedSkin];
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<BossRaid3DEngine | null>(null);
-  const deckRef = useRef(new RandomQuestionDeck(pool, subject, yearTier, weakSpotOnly));
+  const deckRef = useRef(new RandomQuestionDeck(pool, subject, grade, weakSpotOnly));
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
-  const [snap, setSnap] = useState<BossRaidHudSnap>({
+  const [snap, setSnap] = useState<BossBattleHudSnap>({
+    turn: 1,
+    phaseState: 'player_pick',
     heroHp: HERO_MAX_HP,
     heroMaxHp: HERO_MAX_HP,
+    heroShield: 25,
     bossName: subj.bossName,
     bossTitle: subj.bossTitle,
     bossHp: BOSS_MAX_HP,
     bossMaxHp: BOSS_MAX_HP,
     bossPhase: 1,
     bossStaggered: false,
-    manaShards: 0,
-    manaRequired: MANA_SHARDS_REQUIRED,
-    spellReady: false,
-    dashReadyPct: 100,
+    spellCooldown: 0,
     score: 0,
     critsLanded: 0,
-    paused: false,
-    warningText: null,
+    statusBanner: 'Choose a move and answer a Cambridge question to cast!',
   });
 
   const [floatTexts, setFloatTexts] = useState<RaidFloatText[]>([]);
 
-  // Spellcast Quiz Burst Modal State (with live <6s Speed CRIT bar!)
-  const [spellQuiz, setSpellQuiz] = useState<ShuffledQuestion | null>(null);
+  // Turn-Based Quiz Modal State
+  const [pendingMove, setPendingMove] = useState<BattleMoveId | null>(null);
+  const [activeQuiz, setActiveQuiz] = useState<ShuffledQuestion | null>(null);
   const [quizStartMs, setQuizStartMs] = useState(0);
   const [critPct, setCritPct] = useState(100);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
@@ -109,17 +116,8 @@ export function BossRaid3DView({
     setFloatTexts((prev) => [...prev.slice(-8), ev]);
     window.setTimeout(() => {
       setFloatTexts((prev) => prev.filter((item) => item.id !== ev.id));
-    }, 850);
+    }, 900);
   }, []);
-
-  const openSpellcast = useCallback(() => {
-    const q = deckRef.current.next(progressRef.current, weakSpotOnly);
-    setSpellQuiz(q);
-    setSelectedIdx(null);
-    setWasCrit(false);
-    setQuizStartMs(performance.now());
-    setCritPct(100);
-  }, [weakSpotOnly]);
 
   const handleFinish = useCallback(
     (summary: {
@@ -130,10 +128,11 @@ export function BossRaid3DView({
     }) => {
       const s = statsRef.current;
       onComplete({
-        id: `raid3d_${Date.now().toString(36)}`,
+        id: `boss3d_${Date.now().toString(36)}`,
         game: 'bossraid-3d',
         subject,
-        yearTier,
+        yearTier: gradeMeta.tier,
+        grade,
         deckTitle,
         weakSpotOnly,
         victory: summary.victory,
@@ -153,7 +152,7 @@ export function BossRaid3DView({
         timestamp: Date.now(),
       });
     },
-    [deckTitle, onComplete, subj.bossName, subject, weakSpotOnly, yearTier]
+    [deckTitle, grade, gradeMeta.tier, onComplete, subj.bossName, subject, weakSpotOnly]
   );
 
   useEffect(() => {
@@ -164,7 +163,6 @@ export function BossRaid3DView({
       progressRef.current.equippedSkin,
       subject,
       setSnap,
-      openSpellcast,
       pushFloat,
       handleFinish
     );
@@ -174,22 +172,52 @@ export function BossRaid3DView({
       engine.destroy();
       engineRef.current = null;
     };
-  }, [handleFinish, openSpellcast, pushFloat, subject]);
+  }, [handleFinish, pushFloat, subject]);
 
+  const startMove = useCallback(
+    (move: BattleMoveId) => {
+      if (snap.phaseState !== 'player_pick' || activeQuiz) return;
+      if (move === 'spell' && snap.spellCooldown > 0) return;
+      sfx.click();
+      const q = deckRef.current.next(progressRef.current, weakSpotOnly);
+      setPendingMove(move);
+      setActiveQuiz(q);
+      setSelectedIdx(null);
+      setWasCrit(false);
+      setQuizStartMs(performance.now());
+      setCritPct(100);
+    },
+    [activeQuiz, snap.phaseState, snap.spellCooldown, weakSpotOnly]
+  );
+
+  // Hotkeys 1-4 to pick battle move when ready
   useEffect(() => {
-    if (!spellQuiz || selectedIdx !== null) return;
+    if (activeQuiz || snap.phaseState !== 'player_pick') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '1') startMove('strike');
+      else if (e.key === '2') startMove('spell');
+      else if (e.key === '3') startMove('guard');
+      else if (e.key === '4') startMove('heal');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeQuiz, snap.phaseState, startMove]);
+
+  // Speed CRIT bar ticker while quiz modal is open
+  useEffect(() => {
+    if (!activeQuiz || selectedIdx !== null) return;
     const id = window.setInterval(() => {
       const elapsed = performance.now() - quizStartMs;
       setCritPct(Math.max(0, Math.round(((CRIT_WINDOW_MS - elapsed) / CRIT_WINDOW_MS) * 100)));
     }, 60);
     return () => window.clearInterval(id);
-  }, [quizStartMs, selectedIdx, spellQuiz]);
+  }, [activeQuiz, quizStartMs, selectedIdx]);
 
-  const chooseSpellAnswer = useCallback(
+  const chooseAnswer = useCallback(
     (idx: number) => {
-      if (!spellQuiz || selectedIdx !== null) return;
+      if (!activeQuiz || selectedIdx !== null) return;
       const elapsed = performance.now() - quizStartMs;
-      const isRight = idx === spellQuiz.correctIndex;
+      const isRight = idx === activeQuiz.correctIndex;
       const isCrit = isRight && elapsed <= CRIT_WINDOW_MS;
       setSelectedIdx(idx);
       setWasCrit(isCrit);
@@ -201,78 +229,69 @@ export function BossRaid3DView({
         s.streak += 1;
         s.maxStreak = Math.max(s.maxStreak, s.streak);
         const { newlyMastered } = onAnswerRecorded(
-          spellQuiz.source.id,
+          activeQuiz.source.id,
           true,
           s.streak,
-          spellQuiz.source.isProcedural
+          activeQuiz.source.isProcedural
         );
-        if (newlyMastered) s.newlyMasteredIds.push(spellQuiz.source.id);
+        if (newlyMastered) s.newlyMasteredIds.push(activeQuiz.source.id);
         sfx.correct(s.streak);
       } else {
         s.streak = 0;
-        if (!spellQuiz.source.isProcedural) s.missed.push(spellQuiz.source);
-        onAnswerRecorded(spellQuiz.source.id, false, 0, spellQuiz.source.isProcedural);
+        if (!activeQuiz.source.isProcedural) s.missed.push(activeQuiz.source);
+        onAnswerRecorded(activeQuiz.source.id, false, 0, activeQuiz.source.isProcedural);
         sfx.wrong();
       }
     },
-    [onAnswerRecorded, quizStartMs, selectedIdx, spellQuiz]
+    [activeQuiz, onAnswerRecorded, quizStartMs, selectedIdx]
   );
 
-  const unleashSpell = useCallback(() => {
-    if (!spellQuiz || selectedIdx === null) return;
-    const isRight = selectedIdx === spellQuiz.correctIndex;
-    setSpellQuiz(null);
-    engineRef.current?.setModalPaused(false);
-    engineRef.current?.resolveSpellcast(isRight, wasCrit);
-  }, [selectedIdx, spellQuiz, wasCrit]);
+  const confirmCast = useCallback(() => {
+    if (!activeQuiz || selectedIdx === null || !pendingMove) return;
+    const isRight = selectedIdx === activeQuiz.correctIndex;
+    const move = pendingMove;
+    setActiveQuiz(null);
+    setPendingMove(null);
+    engineRef.current?.resolvePlayerTurn(move, isRight, wasCrit);
+  }, [activeQuiz, pendingMove, selectedIdx, wasCrit]);
 
+  // Keyboard shortcuts inside Quiz Modal
   useEffect(() => {
-    if (!spellQuiz) return;
+    if (!activeQuiz) return;
     const onKey = (e: KeyboardEvent) => {
       if (selectedIdx !== null) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          unleashSpell();
+          confirmCast();
         }
         return;
       }
-      const map: Record<string, number> = {
-        a: 0,
-        b: 1,
-        c: 2,
-        d: 3,
-        '1': 0,
-        '2': 1,
-        '3': 2,
-        '4': 3,
-      };
+      const map: Record<string, number> = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
       const k = e.key.toLowerCase();
       if (k in map) {
         e.preventDefault();
-        chooseSpellAnswer(map[k]);
+        chooseAnswer(map[k]);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chooseSpellAnswer, selectedIdx, spellQuiz, unleashSpell]);
+  }, [activeQuiz, chooseAnswer, confirmCast, selectedIdx]);
 
   const bossPct = Math.max(0, (snap.bossHp / snap.bossMaxHp) * 100);
   const heartsFull = Math.ceil((snap.heroHp / snap.heroMaxHp) * 5);
-  const manaPct = Math.round((snap.manaShards / snap.manaRequired) * 100);
-  const ringCircumference = 2 * Math.PI * 24;
-  const ringOffset = ringCircumference * (1 - manaPct / 100);
+  const canPick = snap.phaseState === 'player_pick' && !activeQuiz;
 
   return (
-    <div className="relative h-[calc(100vh-48px)] w-full overflow-hidden">
-      {/* FULL-VIEWPORT 3D COLOSSEUM CANVAS */}
+    <div className="relative h-[calc(100vh-54px)] w-full overflow-hidden">
+      {/* FULL-VIEWPORT 3D COLOSSEUM TURN-BASED DUEL */}
       <canvas ref={canvasRef} className="block h-full w-full" />
 
-      {/* FLOATING 3D DAMAGE / CRIT TEXTS */}
+      {/* FLOATING COMIC DAMAGE / CRIT POPUPS */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {floatTexts.map((ft) => (
           <div
             key={ft.id}
-            className="animate-float-text absolute font-display text-base font-bold drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
+            className="animate-float-text absolute font-display text-2xl font-bold drop-shadow-[0_3px_0_rgba(255,255,255,0.95)]"
             style={{ left: `${ft.xPct}%`, top: `${ft.yPct}%`, color: ft.color }}
           >
             {ft.text}
@@ -280,220 +299,193 @@ export function BossRaid3DView({
         ))}
       </div>
 
-      {/* TOP HUD: LEFT BREADCRUMB + ORNATE DIAMOND-FRAMED BOSS HP BAR + PAUSE (Matches Reference Image 3!) */}
-      <div className="pointer-events-none absolute inset-x-3.5 top-3 flex items-start justify-between gap-2">
-        <div className="pointer-events-auto fantasy-panel inline-flex items-center overflow-hidden rounded-xl text-xs font-bold">
+      {/* TOP BAR STRIP: BACK + GRADE/TURN PILL + CENTER WHITE BOSS CARD (Matches Reference Image 3!) */}
+      <div className="pointer-events-none absolute inset-x-4 top-3.5 flex items-start justify-between gap-3">
+        <div className="pointer-events-auto flex items-center gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 border-r border-white/12 px-3 py-1.5 text-slate-200 hover:bg-white/10 hover:text-[#FCE38A] cursor-pointer"
+            className="hud-light btn-tactile inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Hub
+            Back to Play
           </button>
-          <span className="px-3 py-1.5 font-display text-[#FAF6EC]">Boss Raid 3D: Relic Duel</span>
+          <span
+            className={`rounded-xl border px-3 py-2 text-xs font-extrabold shadow-sm ${subj.badgeClass}`}
+          >
+            {gradeMeta.label} {subj.shortName}
+          </span>
+          <span className="hud-light rounded-xl px-3 py-2 tabular-nums text-xs font-extrabold text-slate-700">
+            Turn {snap.turn}
+          </span>
         </div>
 
-        {/* Center Ornate Boss Health Bar + Hanging Brass Syllabus Shield */}
-        <div className="flex w-full max-w-[440px] flex-col items-center">
-          <div className="mb-1 flex items-center gap-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            <span className="font-display text-base font-bold tracking-wide text-white">
-              {snap.bossName} · Phase {snap.bossPhase}/3
-            </span>
-            {snap.bossStaggered && (
-              <span className="rounded bg-[#FCE38A] px-2 py-0.5 text-[10px] font-extrabold text-[#1A1204]">
-                STAGGERED!
+        {/* Center Crisp White Boss Health Card */}
+        <div className="hud-light w-full max-w-[390px] rounded-2xl px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="font-display text-base font-bold text-slate-900">
+                {snap.bossName} · Phase {snap.bossPhase}/3
               </span>
-            )}
-          </div>
-
-          {/* Brass-Framed Diamond-Tipped Crimson Bar */}
-          <div className="relative flex w-full items-center">
-            <span className="h-3.5 w-3.5 shrink-0 rotate-45 border-2 border-[#FCE38A] bg-[#8C5616] shadow" />
-            <div className="relative -mx-1.5 h-5 flex-1 overflow-hidden border-2 border-[#D7A647] bg-[#161010]/90 shadow-[0_4px_14px_rgba(0,0,0,0.65)]">
-              <div
-                className="h-full bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#F59E0B] transition-all duration-200"
-                style={{ width: `${bossPct}%` }}
-              />
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-white/20" />
-              <div className="absolute inset-y-0 left-1/3 w-0.5 bg-[#120A0A]/80" />
-              <div className="absolute inset-y-0 left-2/3 w-0.5 bg-[#120A0A]/80" />
+              {snap.bossStaggered && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-slate-900">
+                  STAGGERED
+                </span>
+              )}
             </div>
-            <span className="h-3.5 w-3.5 shrink-0 rotate-45 border-2 border-[#FCE38A] bg-[#8C5616] shadow" />
+            <span className="tabular-nums text-xs font-extrabold text-slate-600">
+              {snap.bossHp}/{snap.bossMaxHp}
+            </span>
           </div>
-
-          {/* Hanging Brass Syllabus Crest Under Bar */}
-          <div className="-mt-0.5 rounded-b-xl border-x-2 border-b-2 border-[#D7A647] bg-gradient-to-b from-[#7B4D17] to-[#4A2D0C] px-4 py-0.5 tabular-nums text-[11px] font-extrabold text-[#FFF3C4] shadow-md">
-            {pathwayLabel} {subj.shortName} {sylCode} · {snap.bossHp}/{snap.bossMaxHp}
+          <div className="relative mt-1.5 h-3 overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 transition-all duration-300"
+              style={{ width: `${bossPct}%` }}
+            />
+            <div className="absolute inset-y-0 left-1/3 w-0.5 bg-white/80" />
+            <div className="absolute inset-y-0 left-2/3 w-0.5 bg-white/80" />
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>
+              {gradeMeta.label} {subj.name} · {gradeMeta.stageLabel}
+            </span>
+            <span>Cambridge {sylCode}</span>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => engineRef.current?.togglePause()}
-          className="pointer-events-auto fantasy-panel btn-game rounded-xl p-2 text-slate-100 hover:border-[#F5C451] cursor-pointer"
-          title="Pause (P)"
-        >
-          {snap.paused ? (
-            <Play className="h-4 w-4 text-emerald-400" />
-          ) : (
-            <Pause className="h-4 w-4" />
-          )}
-        </button>
+        <div className="w-28" />
       </div>
 
-      {/* TELEGRAPH / PHASE WARNING TOAST */}
-      {snap.warningText && (
-        <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded-full border border-[#F5C451]/70 bg-[#2C100C]/92 px-4 py-1.5 font-display text-xs font-bold text-[#FFE4D9] shadow-lg">
-          <Flame className="mr-1.5 inline h-3.5 w-3.5 text-[#F97316]" />
-          {snap.warningText}
+      {/* STATUS BANNER */}
+      {snap.statusBanner && (
+        <div className="pointer-events-none absolute top-[112px] left-1/2 -translate-x-1/2 rounded-full border border-slate-200 bg-white/95 px-4 py-1.5 text-xs font-bold text-slate-800 shadow-md">
+          {snap.statusBanner}
         </div>
       )}
 
-      {/* BOTTOM HUD: LEFT HERO HEARTS/LEVEL/DASH + RIGHT EMBOSSED SPELLCAST CTA & CIRCULAR MANA RING (Matches Reference Image 3!) */}
-      <div className="pointer-events-none absolute inset-x-3.5 bottom-8 flex items-end justify-between gap-3">
-        {/* Bottom-Left: 5 Hearts + Coins + Level XP Bar + Dash [Space] */}
-        <div className="pointer-events-auto fantasy-panel flex items-center gap-3.5 rounded-2xl px-4 py-2.5">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-0.5" title={`Hero HP: ${snap.heroHp}/${snap.heroMaxHp}`}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Heart
-                    key={n}
-                    className={`h-4.5 w-4.5 transition ${
-                      n <= heartsFull
-                        ? 'fill-[#EF4444] text-[#7F1D1D] drop-shadow'
-                        : 'fill-white/12 text-white/25'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="inline-flex items-center gap-1 tabular-nums text-xs font-extrabold text-[#FCE38A]">
-                <Coins className="h-3.5 w-3.5 text-[#F5C451]" />
-                {snap.score}
-              </span>
-            </div>
-
-            <div className="mt-1.5 flex items-center gap-2">
-              <span className="tabular-nums text-[11px] font-bold text-slate-300">
-                Level {rank.level} XP
-              </span>
-              <div className="h-2 w-24 overflow-hidden rounded-full bg-black/45">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#D49123] to-[#FCE38A]"
-                  style={{ width: `${Math.max(12, rank.pct)}%` }}
+      {/* BOTTOM ROW: LEFT CRISP WHITE HERO CARD + RIGHT 2×2 TACTILE MOVE DECK (Matches Reference Image 3!) */}
+      <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-4">
+        {/* Bottom-Left Hero Status Card */}
+        <div className="pointer-events-auto hud-light w-64 rounded-2xl p-4">
+          <div className="font-display text-base font-bold text-slate-900">{heroSkin.name}</div>
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Heart
+                  key={n}
+                  className={`h-4.5 w-4.5 ${
+                    n <= heartsFull
+                      ? 'fill-rose-500 text-rose-600'
+                      : 'fill-slate-200 text-slate-300'
+                  }`}
                 />
-              </div>
+              ))}
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => engineRef.current?.triggerDash()}
-            title="Invulnerable Dash to evade red floor attacks & shockwaves (Space / Shift)"
-            className="btn-game flex flex-col items-center rounded-xl border border-white/14 bg-[#0D1C24] px-2.5 py-1.5 hover:border-[#38BDF8] cursor-pointer"
-          >
-            <DashSkillSvg className="h-7 w-7" />
-            <span className="tabular-nums text-[10px] font-extrabold text-sky-200">
-              {snap.dashReadyPct < 100 ? `${snap.dashReadyPct}%` : '[Space]'}
+            <span className="tabular-nums text-xs font-extrabold text-slate-700">
+              ({snap.heroHp}/{snap.heroMaxHp})
             </span>
-          </button>
+          </div>
+
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs font-bold text-sky-700">
+            <Shield className="h-3.5 w-3.5 fill-sky-500 text-sky-600" />
+            <span className="tabular-nums">{snap.heroShield} Shield</span>
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="tabular-nums text-[11px] font-bold text-slate-500">
+              Lv. {rank.level}
+            </span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${Math.max(15, rank.pct)}%` }}
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Bottom-Right: Embossed Gold Spellcast Quiz Burst [E] + Circular Mana Ring + 3 Relic Icons */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
-          <button
-            type="button"
-            disabled={!snap.spellReady}
-            onClick={() => engineRef.current?.tryOpenSpellcast()}
-            title="Collect 3 Mana Shards & trigger Spellcast Quiz Burst! Answer in <6s for Critical Stagger!"
-            className={`btn-game rounded-2xl px-6 py-2.5 text-center font-display text-sm font-bold leading-tight cursor-pointer ${
-              snap.spellReady
-                ? 'btn-gold-embossed animate-pulse-gold'
-                : 'fantasy-panel text-slate-300 opacity-80 cursor-not-allowed'
-            }`}
-          >
-            <div>Spellcast Quiz Burst</div>
-            <div className="text-[11px] font-extrabold opacity-85">
-              {snap.spellReady ? '[E] READY!' : `Collect Shards (${snap.manaShards}/${snap.manaRequired})`}
-            </div>
-          </button>
+        {/* Bottom-Right 2×2 Tactical Move Deck */}
+        <div className="pointer-events-auto hud-light w-full max-w-[390px] rounded-2xl p-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={!canPick}
+              onClick={() => startMove('strike')}
+              title={MOVE_META.strike.desc}
+              className="btn-tactile btn-primary-blue flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Swords className="h-4 w-4" />
+                Quick Strike
+              </span>
+              <span className="rounded bg-white/20 px-1.5 py-0.2 text-[10px]">[1]</span>
+            </button>
 
-          <div className="flex items-center gap-2.5">
-            {/* Circular Glowing Mana Ring Gauge */}
-            <div className="relative flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#0C1921]/92 shadow-[0_0_20px_rgba(56,189,248,0.3)]">
-              <svg className="h-[60px] w-[60px] -rotate-90" viewBox="0 0 60 60">
-                <circle
-                  cx="30"
-                  cy="30"
-                  r="24"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth="5"
-                />
-                <circle
-                  cx="30"
-                  cy="30"
-                  r="24"
-                  fill="none"
-                  stroke={snap.spellReady ? '#38BDF8' : '#F5C451'}
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className="transition-all duration-300"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                <span className="tabular-nums text-xs font-extrabold text-white">{manaPct}%</span>
-                <span className="mt-0.5 text-[8.5px] font-bold text-sky-300">
-                  {snap.spellReady ? 'Charged' : 'Mana'}
-                </span>
-              </div>
-            </div>
+            <button
+              type="button"
+              disabled={!canPick || snap.spellCooldown > 0}
+              onClick={() => startMove('spell')}
+              title={MOVE_META.spell.desc}
+              className="btn-tactile btn-primary-gold flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4" />
+                {snap.spellCooldown > 0 ? `Spell (${snap.spellCooldown}t)` : 'Power Spell'}
+              </span>
+              <span className="rounded bg-black/10 px-1.5 py-0.2 text-[10px]">[2]</span>
+            </button>
 
-            {/* 3 Sculpted Relic Spell Slots */}
-            <div className="fantasy-panel flex items-center gap-1.5 rounded-2xl p-1.5">
-              {(['fire', 'frost', 'storm'] as const).map((variant, idx) => {
-                const lit = idx < snap.manaShards;
-                return (
-                  <div
-                    key={variant}
-                    className={`rounded-xl border-2 p-0.5 transition ${
-                      lit
-                        ? 'border-[#F5C451] shadow-[0_0_12px_rgba(245,196,81,0.45)]'
-                        : 'border-white/15 opacity-45 grayscale'
-                    }`}
-                  >
-                    <RelicSkillSvg variant={variant} className="h-10 w-10" />
-                  </div>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              disabled={!canPick}
+              onClick={() => startMove('guard')}
+              title={MOVE_META.guard.desc}
+              className="btn-tactile btn-primary-emerald flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="h-4 w-4" />
+                Guard
+              </span>
+              <span className="rounded bg-white/20 px-1.5 py-0.2 text-[10px]">[3]</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canPick}
+              onClick={() => startMove('heal')}
+              title={MOVE_META.heal.desc}
+              className="btn-tactile btn-primary-rose flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold disabled:opacity-45 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Heart className="h-4 w-4 fill-current" />
+                Heal
+              </span>
+              <span className="rounded bg-white/20 px-1.5 py-0.2 text-[10px]">[4]</span>
+            </button>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-500">
+            <BookOpen className="h-3.5 w-3.5 text-blue-600" />
+            Answer Cambridge Quiz to Cast! (&lt;6s = Critical Stagger)
           </div>
         </div>
       </div>
 
-      {/* BOTTOM GROUNDED INSTRUCTION BAR */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-7 items-center justify-center border-t border-white/10 bg-[#0D1A22]/85 px-4 text-[11px] font-semibold text-slate-200 backdrop-blur-sm">
-        Collect 3 glowing Mana Shards &amp; press [E] to trigger Spellcast Quiz! Evade red telegraphs with WASD &amp; [Space] Dash.
-      </div>
-
-      {/* SPELLCAST QUIZ BURST MODAL (WITH LIVE <6s SPEED CRIT BAR!) */}
-      {spellQuiz && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="animate-pop fantasy-plaque w-full max-w-2xl overflow-hidden rounded-3xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D7A647]/35 bg-[#162C36] px-5 py-3">
+      {/* CLEAN LIGHT CAMBRIDGE SPELLCAST QUIZ MODAL */}
+      {activeQuiz && pendingMove && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="animate-pop w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#FCE38A]">
-                  <Zap className="h-4 w-4 text-[#F5C451]" />
-                  Spellcast Quiz Burst
+                <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
+                  <Zap className="h-4 w-4 text-amber-500" />
+                  Cast {MOVE_META[pendingMove].label}
                 </span>
-                <span className="rounded-lg bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-200">
-                  {spellQuiz.source.topic}
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                  {activeQuiz.source.topic}
                 </span>
-                {spellQuiz.isWeakSpot && (
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#EF5B3B]/25 px-2 py-0.5 text-[11px] font-bold text-[#FFB09E]">
+                {activeQuiz.isWeakSpot && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
                     <AlertTriangle className="h-3 w-3" />
                     Weak Spot
                   </span>
@@ -501,41 +493,37 @@ export function BossRaid3DView({
               </div>
 
               <span
-                className={`rounded-lg px-2.5 py-0.5 tabular-nums text-xs font-extrabold ${
-                  critPct > 0
-                    ? 'bg-[#F5C451]/25 text-[#FCE38A]'
-                    : 'bg-white/10 text-slate-400'
+                className={`rounded-full px-2.5 py-0.5 tabular-nums text-xs font-extrabold ${
+                  critPct > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'
                 }`}
               >
-                {critPct > 0
-                  ? 'SPEED CRIT READY (<6s → 265 DMG + STAGGER)'
-                  : 'Standard Spell (165 DMG)'}
+                {critPct > 0 ? 'SPEED CRIT (<6s)' : 'Standard Power'}
               </span>
             </div>
 
-            <div className="h-2 w-full bg-white/10">
+            <div className="h-2 w-full bg-slate-100">
               <div
-                className="h-full bg-gradient-to-r from-[#38BDF8] via-[#F5C451] to-[#FCE38A] transition-all duration-75"
+                className="h-full bg-gradient-to-r from-blue-500 via-amber-400 to-orange-500 transition-all duration-75"
                 style={{ width: `${critPct}%` }}
               />
             </div>
 
-            <div className="p-5 sm:p-6">
-              <h2 className="font-display text-lg font-bold leading-snug text-white sm:text-xl">
-                {spellQuiz.source.question}
+            <div className="p-6">
+              <h2 className="font-display text-xl font-bold leading-snug text-slate-900">
+                {activeQuiz.source.question}
               </h2>
 
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                {spellQuiz.options.map((opt, idx) => {
+                {activeQuiz.options.map((opt, idx) => {
                   let cls =
-                    'border-white/14 bg-white/5 text-slate-100 hover:border-[#F5C451] hover:bg-[#F5C451]/12';
+                    'border-slate-200 border-b-4 bg-white text-slate-800 hover:border-blue-400 hover:bg-blue-50/40';
                   if (selectedIdx !== null) {
-                    if (idx === spellQuiz.correctIndex) {
-                      cls = 'border-emerald-400 bg-emerald-500/25 text-white';
+                    if (idx === activeQuiz.correctIndex) {
+                      cls = 'border-emerald-500 border-b-4 bg-emerald-50 text-emerald-950';
                     } else if (idx === selectedIdx) {
-                      cls = 'border-[#EF5B3B] bg-[#EF5B3B]/25 text-white';
+                      cls = 'border-rose-400 border-b-4 bg-rose-50 text-rose-950';
                     } else {
-                      cls = 'border-white/8 bg-white/3 text-slate-500';
+                      cls = 'border-slate-100 bg-slate-50 text-slate-400';
                     }
                   }
                   return (
@@ -543,10 +531,10 @@ export function BossRaid3DView({
                       key={idx}
                       type="button"
                       disabled={selectedIdx !== null}
-                      onClick={() => chooseSpellAnswer(idx)}
-                      className={`flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
+                      onClick={() => chooseAnswer(idx)}
+                      className={`btn-tactile flex items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
                     >
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-black/40 text-xs font-extrabold text-[#FCE38A]">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700">
                         {KEYS[idx]}
                       </span>
                       <span className="text-sm font-semibold leading-snug">{opt}</span>
@@ -557,58 +545,45 @@ export function BossRaid3DView({
 
               {selectedIdx !== null && (
                 <div
-                  className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
-                    selectedIdx === spellQuiz.correctIndex
-                      ? 'border-emerald-400/45 bg-emerald-500/15'
-                      : 'border-[#EF5B3B]/50 bg-[#EF5B3B]/15'
+                  className={`mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 ${
+                    selectedIdx === activeQuiz.correctIndex
+                      ? 'border-emerald-200 bg-emerald-50'
+                      : 'border-rose-200 bg-rose-50'
                   }`}
                 >
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 font-display text-sm font-bold text-white">
-                      {selectedIdx === spellQuiz.correctIndex ? (
+                    <div className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">
+                      {selectedIdx === activeQuiz.correctIndex ? (
                         <>
-                          <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+                          <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600" />
                           {wasCrit
-                            ? 'CRITICAL HIT! 265 DMG + Boss Staggered!'
-                            : 'Spell Charged! 165 DMG + 10 HP Heal'}
+                            ? `CRITICAL ${MOVE_META[pendingMove].label.toUpperCase()}!`
+                            : `${MOVE_META[pendingMove].label} Charged!`}
                         </>
                       ) : (
                         <>
-                          <XCircle className="h-4.5 w-4.5 text-[#FF8A70]" />
-                          Spell Misfired (-10 HP) · Added to Weak-Spot Queue
+                          <XCircle className="h-4.5 w-4.5 text-rose-600" />
+                          Spell Fizzled · Added to Weak-Spot Queue
                         </>
                       )}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                      {spellQuiz.source.explanation}
+                    <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                      {activeQuiz.source.explanation}
                     </p>
                   </div>
 
                   <button
                     type="button"
-                    onClick={unleashSpell}
-                    className="btn-game btn-gold-embossed inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 font-display text-xs font-bold cursor-pointer"
+                    onClick={confirmCast}
+                    className="btn-tactile btn-primary-blue inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-xs font-bold cursor-pointer"
                   >
                     <Sparkles className="h-4 w-4" />
-                    Unleash Spell!
+                    Unleash!
                   </button>
                 </div>
               )}
             </div>
           </div>
-        </div>
-      )}
-
-      {snap.paused && !spellQuiz && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/65 backdrop-blur-sm">
-          <h2 className="font-display text-3xl font-bold text-white">Boss Raid Paused</h2>
-          <button
-            type="button"
-            onClick={() => engineRef.current?.togglePause()}
-            className="btn-game btn-gold-embossed mt-4 rounded-2xl px-6 py-3 font-display text-sm font-bold cursor-pointer"
-          >
-            Resume Duel
-          </button>
         </div>
       )}
     </div>
