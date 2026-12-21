@@ -227,54 +227,72 @@ orb = icosphere(0.42, subdiv=2, at=(0, 0, 3.46))
 
   castle_keep: `
 smooth(36)
-# Grand StudyFort Citadel Stronghold: Crenellated Walls, Iron-Banded Arched Gate,
-# Glowing Gatehouse Lanterns, 4 Flanking Corner Turrets, Central Keep Spire & Royal Banner
-plinth = box(3.55, 2.95, 0.34, z0=0)
-  | bevel(top_rim, 0.06, segs=1)
-  | mat("keep_plinth", color=(0.56, 0.52, 0.47), roughness=0.9)
+# Grand StudyFort Citadel Stronghold: Stepped Plinth, Boolean-Cut Arched Gatehouse & Gothic Windows,
+# Iron Portcullis Ribs, Crenellated Curtain Walls, 4 Flanking Turrets, Central Keep & Curved Royal Banner
+plinth = box(3.65, 3.05, 0.36, z0=0)
+  | bevel(top_rim, 0.08, segs=1)
+  | mat("keep_plinth", color=(0.56, 0.53, 0.48), roughness=0.88)
 
-_arch_cut = box(1.06, 0.9, 1.05, at=(0, -1.25, 0.86))
-  | add(cyl(0.53, 0.9, segs=14, axis=y, at=(0, -1.25, 1.38)))
+_arch_cut = box(1.08, 0.96, 1.05, at=(0, -1.25, 0.86))
+  | add(cyl(0.54, 0.96, segs=14, axis=y, at=(0, -1.25, 1.38)))
+_win_cuts = [
+  box(0.26, 0.65, 0.52, at=(-0.92, -1.24, 1.88)),
+  box(0.26, 0.65, 0.52, at=(0.92, -1.24, 1.88)),
+  box(0.26, 0.65, 0.52, at=(-0.92, 1.24, 1.88)),
+  box(0.26, 0.65, 0.52, at=(0.92, 1.24, 1.88))
+]
 
-curtain = box(3.02, 2.42, 2.28, z0=0.30)
+curtain = box(3.04, 2.44, 2.34, z0=0.30)
   | cut(_arch_cut)
-  | mat("keep_stone", color=(0.86, 0.82, 0.75), roughness=0.82)
+  | cut(_win_cuts)
+  | mat("keep_stone", color=(0.87, 0.84, 0.77), roughness=0.80)
 
-merlons = box(0.32, 0.24, 0.34, at=[(-1.05, -1.14, 2.72), (-0.35, -1.14, 2.72), (0.35, -1.14, 2.72), (1.05, -1.14, 2.72), (-1.05, 1.14, 2.72), (-0.35, 1.14, 2.72), (0.35, 1.14, 2.72), (1.05, 1.14, 2.72)])
+win_glow = box(0.20, 0.10, 0.44, at=[(-0.92, -1.16, 1.88), (0.92, -1.16, 1.88), (-0.92, 1.16, 1.88), (0.92, 1.16, 1.88)])
+  | mat("keep_win_glow", color=(1.0, 0.86, 0.46), emissive=(1.0, 0.70, 0.22), emissive_strength=1.4)
+
+stone_cornice = box(3.22, 2.62, 0.16, z0=2.50)
+  | bevel(all, 0.03, segs=1)
+  | mat("keep_cornice", color=(0.76, 0.72, 0.65), roughness=0.84)
+
+merlons = box(0.32, 0.24, 0.36, at=[(-1.05, -1.14, 2.82), (-0.35, -1.14, 2.82), (0.35, -1.14, 2.82), (1.05, -1.14, 2.82), (-1.05, 1.14, 2.82), (-0.35, 1.14, 2.82), (0.35, 1.14, 2.82), (1.05, 1.14, 2.82)])
   | bevel(top_rim, 0.03, segs=1)
-  | mat("keep_merlon", color=(0.80, 0.76, 0.69), roughness=0.84)
+  | mat("keep_merlon", color=(0.82, 0.78, 0.71), roughness=0.84)
 
-gate_wood = box(0.98, 0.18, 1.48, at=(0, -1.06, 1.04))
-  | mat("keep_gate", color=(0.42, 0.24, 0.13), roughness=0.88)
+gate_wood = box(0.98, 0.18, 1.48, at=(0, -1.04, 1.04))
+  | mat("keep_gate", color=(0.44, 0.26, 0.14), roughness=0.86)
 
-gate_trim = box(1.26, 0.28, 0.24, at=(0, -1.20, 1.92))
-  | add(box(0.20, 0.26, 1.64, at=[(-0.56, -1.20, 1.11), (0.56, -1.20, 1.11)]))
-  | mat("keep_trim", color=(0.64, 0.60, 0.53), roughness=0.85)
+portcullis = box(0.06, 0.10, 1.44, at=[(-0.30, -1.14, 1.04), (0, -1.14, 1.04), (0.30, -1.14, 1.04)])
+  | add(box(0.94, 0.10, 0.06, at=[(0, -1.14, 0.72), (0, -1.14, 1.16)]))
+  | mat("keep_iron", color=(0.24, 0.28, 0.34), metallic=0.78, roughness=0.35)
 
-lanterns = icosphere(0.14, subdiv=1, at=[(-0.78, -1.28, 1.66), (0.78, -1.28, 1.66)])
+gate_trim = box(1.28, 0.28, 0.24, at=(0, -1.20, 1.94))
+  | add(box(0.20, 0.26, 1.66, at=[(-0.56, -1.20, 1.12), (0.56, -1.20, 1.12)]))
+  | mat("keep_trim", color=(0.66, 0.62, 0.55), roughness=0.85)
+
+lanterns = icosphere(0.14, subdiv=1, at=[(-0.78, -1.30, 1.66), (0.78, -1.30, 1.66)])
   | mat("keep_lanterns", color=(1.0, 0.88, 0.42), emissive=(1.0, 0.72, 0.18), emissive_strength=2.0)
 
-turrets = cyl(0.56, 3.28, segs=12, at=[(-1.46, -1.12, 1.94), (1.46, -1.12, 1.94), (-1.46, 1.12, 1.94), (1.46, 1.12, 1.94)])
-  | mat("keep_turret", color=(0.74, 0.70, 0.63), roughness=0.84)
+turrets = cyl(0.56, 3.36, segs=12, at=[(-1.48, -1.14, 1.96), (1.48, -1.14, 1.96), (-1.48, 1.14, 1.96), (1.48, 1.14, 1.96)])
+  | mat("keep_turret", color=(0.76, 0.72, 0.65), roughness=0.82)
 
-turret_collars = cyl(0.65, 0.20, segs=12, at=[(-1.46, -1.12, 3.54), (1.46, -1.12, 3.54), (-1.46, 1.12, 3.54), (1.46, 1.12, 3.54)])
-  | mat("keep_collar", color=(0.60, 0.56, 0.50), roughness=0.86)
+turret_collars = cyl(0.66, 0.22, segs=12, at=[(-1.48, -1.14, 3.58), (1.48, -1.14, 3.58), (-1.48, 1.14, 3.58), (1.48, 1.14, 3.58)])
+  | mat("keep_collar", color=(0.62, 0.58, 0.52), roughness=0.86)
 
-turret_roofs = cone(0.80, 0.04, 1.48, segs=12, at=[(-1.46, -1.12, 4.32), (1.46, -1.12, 4.32), (-1.46, 1.12, 4.32), (1.46, 1.12, 4.32)])
-  | mat("keep_roof", color=(0.86, 0.26, 0.19), roughness=0.52)
+turret_roofs = cone(0.82, 0.04, 1.52, segs=12, at=[(-1.48, -1.14, 4.38), (1.48, -1.14, 4.38), (-1.48, 1.14, 4.38), (1.48, 1.14, 4.38)])
+  | mat("keep_roof", color=(0.86, 0.26, 0.19), roughness=0.50)
 
-central_spire = cyl(0.80, 2.28, segs=14, z0=2.50)
-  | mat("keep_spire", color=(0.90, 0.86, 0.79), roughness=0.80)
+central_spire = cyl(0.82, 2.34, segs=14, z0=2.54)
+  | mat("keep_spire", color=(0.91, 0.88, 0.81), roughness=0.78)
 
-spire_roof = cone(1.10, 0.05, 1.98, segs=14, z0=4.70)
-  | mat("keep_spire_roof", color=(0.88, 0.28, 0.19), roughness=0.50)
+spire_roof = cone(1.12, 0.05, 2.02, segs=14, z0=4.78)
+  | mat("keep_spire_roof", color=(0.88, 0.28, 0.19), roughness=0.48)
 
-flagpole = cyl(0.055, 1.28, segs=8, z0=6.52)
+flagpole = cyl(0.055, 1.28, segs=8, z0=6.62)
   | mat("keep_gold", color=(0.98, 0.76, 0.22), metallic=0.76, roughness=0.22)
 
 banner = sheet([
-  [(0.04, 0.00, 7.14), (0.38, 0.08, 7.12), (0.76, -0.06, 7.16), (1.06, 0.04, 7.20)],
-  [(0.04, 0.00, 7.66), (0.38, 0.09, 7.64), (0.76, -0.05, 7.67), (1.06, 0.05, 7.64)]
+  [(0.04, 0.00, 7.24), (0.38, 0.08, 7.22), (0.76, -0.06, 7.26), (1.06, 0.04, 7.30)],
+  [(0.04, 0.00, 7.76), (0.38, 0.09, 7.74), (0.76, -0.05, 7.77), (1.06, 0.05, 7.74)]
 ], t=0.05)
   | mat("keep_banner", color=(0.98, 0.74, 0.18), metallic=0.35, roughness=0.45)
 `,

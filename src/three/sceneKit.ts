@@ -416,10 +416,12 @@ export function createCloudMesh(scale = 1): THREE.Group {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.95,
+    emissive: 0xe8f3fc,
+    emissiveIntensity: 0.46,
+    roughness: 0.92,
     flatShading: true,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
   });
   const puffs: [number, number, number, number][] = [
     [0, 0, 0, 1.15],
