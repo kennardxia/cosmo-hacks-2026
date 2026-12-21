@@ -6,51 +6,63 @@
 > - **Platform:** Native **Windows Desktop App** (Electron + Vite + Three.js WebGL 60 FPS) & Offline Web App — **zero login, zero server, zero runtime AI APIs**
 
 ## Why StudyFort 3D Desktop?
-Most study apps feel like flat multiple-choice forms with stickers on top, and popular classroom game sites require constant internet access, paid subscriptions, or live lobbies. **StudyFort 3D Desktop** turns genuine **Cambridge Pathway (Years 7–13)** revision across **4 core subjects** (*English, Mathematics, Science, Computer Science*) into a bright, sunlit, 60 FPS **3D indie game studio desktop app** that runs **100% offline**—complete with locally bundled fonts, crafted `.glb` 3D models & rigged animations, atomic native disk saves, and an adaptive Weak-Spot mastery engine.
+Most study apps feel like flat multiple-choice forms, while popular classroom quiz games require constant internet access, live lobbies, or paid accounts. **StudyFort 3D Desktop** turns genuine **Cambridge Pathway (Years 7–13)** revision across **4 core subjects** (*Mathematics, Science, English, Computer Science*) into a bright, sunlit, 60 FPS **3D desktop game studio** that runs **100% offline**—with a calm **Tactile Warm Light** desktop UI, locally bundled fonts, crafted `.glb` 3D models & skeletal animations, pleasant musical Web Audio sound design, atomic native disk saves, and an adaptive Weak-Spot mastery engine.
 
 ---
 
-## Interactive Desktop Game Launcher & 3 Core 3D Games
-- **Interactive Desktop Game Launcher (Live 3D Mode Stage):** Two-column native desktop studio interface with Cambridge Year/Subject loadout cards, Scholar Rank medallion, Weak-Spot quick-drill banner, and a live 360° draggable Three.js showcase stage that dynamically previews whichever 3D world you select (*Bastion Fortress + Flapping Dragon*, *SkyTiles Arena*, or *Colosseum Boss Duel*) with live BoneDry animation triggers (`Idle`, `Run`, `Jump`, `Attack`, `Hit`) and turntable spin controls.
-- **3D Vault & Craft Model Gallery:** Inspect all **6 unlockable playable 3D Hero skins** (*Emerald Knight, Sunstone Ranger, Glacier Archmage, Cobalt Vanguard, Solar Paladin*, and winged *Crimson Dragonlord*) AND browse our **10-model Sculta + BoneDry 3D Gallery** (*Dragon Warlord Boss, Relic Colossus Boss, Orc Warbrute, Dread Iron Knight, Goblin Scout, Citadel Stronghold*, and all 4 towers) on a 360° turntable with live multi-joint BoneDry animation clips.
+## Tactile Warm Light Desktop Studio & 4-Tab Flow
+Designed with a crisp warm-light studio surface (`#F5F7FA`), tactile beveled buttons, subject-coded color accents, a **Master Volume slider + Mute toggle**, **`F11` Fullscreen**, and frameless native Windows controls:
 
-1. **Bastion 3D Tower Defense**
-   - **Sculpted Floating Cliff Biomes:** *Emerald Valley* (animated flowing river, shore stones, timber bridges, cliff waterfalls), *Sunstone Gorge*, and *Frostpeak Citadel*—each with **12 octagonal stone pedestals**, drifting clouds, bobbing mini-islands, and GPU `InstancedMesh` cobblestones & foliage.
-   - **4 Crafted 3D Towers (Lv 1 → Lv 3):** *Archer Keep*, *Frost Obelisk*, *Cannon Bastion*, and *Storm Spire*—each with range rings, targeting modes (`FIRST`/`STRONG`/`CLOSE`), and 70% sell refund.
-   - **5 Animated 3D Enemies + 10 Waves:** *Goblin Scout, Skeleton Runner, Orc Brute, Iron Knight*, and our **Winged 3D Dragon Warlord Boss** (Waves 3, 6, 9, 10).
-   - **Controls:** Click 3D pedestals to build/upgrade · **Right-drag / `Q`/`E`** to orbit · **Scroll** to zoom · **`G`** for Quiz Gold · **`M`** for **3-Crystal Orbital Meteor Strike** (lights up 1 crystal per consecutive correct answer).
-
-2. **SkyTiles 3D: Quiz Drop *(8-Player Sky Survival)***
-   - *Fall Guys / Color Block*-inspired sky survival arena against **7 animated 3D AI rivals** across **8 escalating rounds**.
-   - A Cambridge question displays with an 8–10s live countdown as everyone sprints (`WASD`/Arrows) and jumps (`Space`)—or clicks an `A/B/C/D` tile card—onto color-coded suspended sky platforms.
-   - When time expires, the **3 wrong tiles shatter** and send anyone on them plunging into the clouds with real skeletal fall animations! Earn streak perks (**Speed Feather**, **50/50 Hint Pulse `[F]`**, and **Cloud Rescue Shield**) while missed questions log straight into your Weak-Spot Queue with concise explanations.
-
-3. **Boss Raid 3D: Relic Duel *(Cinematic 1v1 3-Phase Boss Fight)***
-   - Face 4 towering animated **Giant Subject Bosses** (*Quill Warden*, *Brass Automaton*, *Alchemist Titan*, *Logic Colossus*) inside a sunlit floating stone colosseum.
-   - Move freely in 360° (`WASD`/Arrows) and trigger invulnerable **`Space` Dash** to evade glowing red floor attack telegraphs (Meteor Slams, Crimson Cleave Beams, and dash-through Relic Shockwaves) across **3 escalating boss phases**.
-   - Scoop **3 glowing Mana Shards** around the colosseum and press **`E`** for a **Spellcast Quiz Burst**—answer right in **< 6 seconds** for a **Critical Relic Beam (`265 DMG`)** that **staggers the boss for 2.5s**!
+- **`Home`:** Quick welcome overview with Daily Study Streak, Scholar Rank & XP bar, accuracy & mastery stats, a **Continue Playing** shortcut, and a Weak-Spot drill card.
+- **`Play` (Effortless 3-Step Flow):**
+  1. **Select Subject:** *Mathematics*, *Science*, *English*, or *Computer Science* (with live Cambridge syllabus code badges).
+  2. **Select Individual Grade:** **`Year 7`, `Year 8`, `Year 9`, `Year 10`, `Year 11`, `Year 12`, `Year 13`** (every grade maps to its specific Cambridge stage and difficulty progression).
+  3. **Choose a 3D Game:** 3 visual cards with live sunlit 3D diorama previews—click **`PLAY`** to launch straight into a full-viewport 3D arena.
+- **`Skins` (3D Hero Vault & Model Gallery):** Sunlit 360° draggable turntable showcasing all **6 unlockable Study-Coin hero skins** (*Emerald Knight, Sunstone Ranger, Glacier Archmage, Cobalt Vanguard, Solar Paladin*, and winged *Crimson Dragonlord*) with live BoneDry animation buttons (`Idle`, `Run`, `Jump`, `Attack`), plus a **10-model 3D Gallery** of our crafted bosses, enemies, towers, and citadel.
+- **`Progress`:** 8 Scholar Ranks, Daily Streak, Mastery Matrix across all 4 subjects & Cambridge levels, Weak-Spot Review Queue (missed questions return until answered right **twice in a row**), and native OS **Export / Restore `.json`** save backup dialogs.
 
 ---
 
-## 3D Asset Pipeline (`sculta` + `bonedry`)
-All **21 studio-grade `.glb` 3D assets (~1.45 MB total)** live in `public/assets/models/` and are reproducibly generated from pure-Rust headless WASM scripts stored in `tools/generate-assets/generate-all.mjs`:
-- **`sculta` (15 Watertight Stylized 3D Worlds, Towers & Props):** `tower_archer.glb`, `tower_ice.glb`, `tower_cannon.glb`, `tower_lightning.glb`, `castle_keep.glb`, `spawn_portal.glb`, `build_pedestal.glb`, `crystal_shrine.glb`, `bridge_timber.glb`, `skytile_pad.glb`, `island_hub.glb`, `colosseum_arena.glb`, `prop_tree_pine.glb`, `prop_cactus.glb`, `prop_rock.glb`, plus multi-part articulated character/boss/dragon meshes featuring lofted cuirasses, armet helms, tapered bezier-swept horns, diamond blades, embossed kite shields, and ribbed wings.
-- **`bonedry` (6 Multi-Joint Articulated Character & Boss Rigs):** Direct `sculta -> bonedry` interop (`load() | rig_from_parts(...) | joint(...) | pack_clips(...)`) preserving 100% of Sculta's sculpted armor and PBR materials with spine/elbow/knee/jaw/2-segment-wing articulation across `hero_knight.glb` (6 clips: `idle`, `run`, `jump`, `attack`, `hit`, `fall`), `boss_colossus.glb` (5 clips), `enemy_dragon.glb` (2-segment flapping wingbeat + roaring jaw + whipping tail), `enemy_orc.glb`, `enemy_knight.glb`, and `enemy_goblin.glb`.
-- Loaded in Three.js via `GLTFLoader` + `SkeletonUtils.clone()` + `AnimationMixer` (`src/three/assetLoader.ts`) with action-locked one-shot clips, smooth angle interpolation, turn banking, jump squash-and-stretch, full GPU disposal (`disposeScene`), and safe procedural fallbacks.
+## 3 Playable 3D Games
+
+1. **`Tower Defense` *(Strategy · 10 Waves)***
+   - **3 Sculpted Floating Cliff Biomes:** *Emerald Valley* (flowing river, shore stones, timber bridges, waterfalls, cliffside fences), *Sunstone Gorge*, and *Frostpeak Citadel*—each with **12 glowing octagonal pedestals**, drifting clouds, and `InstancedMesh` terrain props.
+   - **4 Upgradeable 3D Towers (Lv 1 → Lv 3):** *Archer Keep*, *Frost Obelisk*, *Cannon Bastion*, and *Storm Spire*, with 3D range rings, targeting modes (`FIRST`/`STRONG`/`CLOSE`), and 70% sell refund.
+   - **5 Animated Enemies + Winged Dragon Boss:** *Goblin Scout, Skeleton Runner, Orc Brute, Iron Knight*, and the **Winged 3D Dragon Warlord** (Waves 3, 6, 9, 10).
+   - **Controls:** Click pedestals to build/upgrade · **Right-drag / `Q`/`E`** to orbit · **Scroll** to zoom · **`G`** for Quiz Gold · **`M`** for the **3-Crystal Orbital Meteor Strike** (charges 1 crystal per consecutive right answer).
+
+2. **`Tile Drop` *(Sky Survival · 8 Rounds)***
+   - Bright sky-arena survival on a **4×4 grid of 16 beveled gold-trimmed `A / B / C / D` suspended tiles** against **7 animated 3D AI rivals**.
+   - A Cambridge question + live countdown appears overhead; run (`WASD`/Arrows), sprint (`Shift`), jump (`Space`), or click an `A/B/C/D` answer button to leap onto the safe sector before the **3 wrong tiles shatter** and drop contestants into the clouds!
+   - Earn streak perks: **Speed Boost**, **`FREEZE [F]`** (eliminates 1 wrong tile & adds `+2.5s` to the clock), and **Cloud Rescue Shield**.
+
+3. **`Boss Battle` *(Turn-Based 3D RPG Duel)***
+   - Smooth, cinematic **1v1 turn-based 3D RPG battle** inside a sunlit arched sandstone colosseum against **4 animated Giant Subject Bosses** (*Quill Warden*, *Brass Automaton*, *Alchemist Titan*, *Logic Colossus*) across **3 escalating phases**.
+   - Pick from 4 tactical moves: **`[1] Quick Strike`**, **`[2] Power Spell`**, **`[3] Guard`** (raises a glowing 3D Aegis Shield dome), or **`[4] Heal`**—then answer a Cambridge question to unleash animated 3D attacks with dynamic camera zoom, spell beams, and floating damage popups.
+   - Answering right in **under 6 seconds** triggers a **Speed CRIT** that deals bonus damage and **staggers the boss** so it skips its counterattack!
 
 ---
 
-## Cambridge Curriculum & Adaptive Save Engine
-- **300 Curated Built-In Questions** (25 per each of 12 Subject × Year tiers) mapped to official Cambridge syllabuses & CUP coursebooks:
+## True Grade-by-Grade Cambridge Curriculum & Endless Question Pool
+- **384 Curated Cambridge Questions** spanning every individual grade **Year 7 through Year 13**, mapped to official Cambridge Pathway syllabuses & CUP coursebooks:
 
-| Cambridge Year Tier | English | Mathematics | Science | Computer Science |
-| :--- | :--- | :--- | :--- | :--- |
-| **Years 7–9** *(Lower Secondary)* | **0861** — *Lower Secondary English 7–9* (CUP) | **0862** — *Lower Secondary Math 7–9* (CUP) | **0893** — *Lower Secondary Science 7–9* (CUP) | **0860** — *Lower Secondary Computing 7–9* (CUP) |
-| **Years 10–11** *(Cambridge IGCSE)* | **0500** — *IGCSE First Language English* (CUP) | **0580** — *IGCSE Math Core & Extended* (CUP) | **0610 / 0620 / 0625** — *IGCSE Bio/Chem/Phys* (CUP) | **0478** — *IGCSE Computer Science* (CUP) |
-| **Years 12–13** *(AS & A Level)* | **9093** — *AS & A Level English Language* (CUP) | **9709** — *AS & A Level Mathematics* (CUP) | **9700 / 9701 / 9702** — *AS & A Level Sciences* (CUP) | **9618** — *AS & A Level Computer Science* (CUP) |
+| Individual Grades | Cambridge Stage | English | Mathematics | Science | Computer Science |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Year 7 · Year 8 · Year 9** | Lower Secondary (Stages 7–9) | **0861** (*Lower Sec. English 7–9*) | **0862** (*Lower Sec. Math 7–9*) | **0893** (*Lower Sec. Science 7–9*) | **0860** (*Lower Sec. Computing 7–9*) |
+| **Year 10 · Year 11** | Cambridge IGCSE | **0500** (*First Language English*) | **0580** (*IGCSE Math Core & Ext.*) | **0610 / 0620 / 0625** (*Bio/Chem/Phys*) | **0478** (*IGCSE Computer Science*) |
+| **Year 12 · Year 13** | Cambridge AS & A Level | **9093** (*AS & A Level English*) | **9709** (*AS & A Level Math*) | **9700 / 9701 / 9702** (*AS & A Sciences*) | **9618** (*AS & A Level CS*) |
 
-- **Procedural Math & CS Drills** (`src/data/procedural.ts`) + **Fisher-Yates Shuffled-Bag Randomizer** (`src/utils/quizPicker.ts`).
-- **Native Desktop Save & Mastery System:** Atomic Electron IPC saves to `userData/studyfort-save.json` (auto-migrating `studyfort_save_v4`), 8 Scholar Ranks, Daily Streak, 300-Question Mastery Matrix, Weak-Spot Queue (clears only after **2 consecutive right answers**), plus native OS **Export / Restore `.json`** backup dialogs.
+- **4-Subject × 7-Grade Procedural Question Engine (`src/data/procedural.ts`):** Generates fresh randomized questions across **Mathematics** (arithmetic, algebra, quadratics, trig, differentiation, vectors), **Science** (density, speed/acceleration, Ohm's law, power, moles/stoichiometry, kinetic energy), **Computer Science** (binary/hex/denary, two's complement, logic gates, bitwise shifts, trace tables, RPN), and **English** (grammar, syntax, literary devices, rhetoric, linguistics)—yielding thousands of unique practice variations.
+- **Fisher-Yates Shuffled-Bag Randomizer (`src/utils/quizPicker.ts`):** Guarantees randomized answer order, zero back-to-back repeats, and automatic Weak-Spot prioritization.
+
+---
+
+## 3D Asset Pipeline (`sculta` + `bonedry`) & Musical Audio
+- **21 Crafted `.glb` Assets (~1.47 MB total)** in `public/assets/models/`, reproducibly generated via `tools/generate-assets/generate-all.mjs`:
+  - **`sculta` (15 Watertight Stylized Models):** Boolean-cut Gothic `castle_keep.glb` (arched windows, iron portcullis ribs, battlements), `island_hub.glb`, `colosseum_arena.glb`, `skytile_pad.glb`, all 4 towers (`tower_archer`, `tower_ice`, `tower_cannon`, `tower_lightning`), `spawn_portal`, `build_pedestal`, `crystal_shrine`, `bridge_timber`, and biome props.
+  - **`bonedry` (6 Front-Facing Multi-Joint Animated Rigs):** Direct `sculta -> bonedry` interop preserving sculpted armor & PBR materials across `hero_knight.glb` (6 clips: `idle`, `run`, `jump`, `attack`, `hit`, `fall`), `boss_colossus.glb` (5 clips), `enemy_dragon.glb` (2-segment flapping wings + roaring jaw + tail), `enemy_orc.glb`, `enemy_knight.glb`, and `enemy_goblin.glb`.
+  - Loaded via Three.js `GLTFLoader` + `SkeletonUtils.clone()` + `AnimationMixer` (`src/three/assetLoader.ts`) with bright sunlit `ACESFilmicToneMapping`, full GPU disposal (`disposeScene`), and procedural fallbacks.
+- **Pleasant Musical Web Audio (`src/utils/audio.ts`):** Warm filtered sine/triangle synth with smooth ADSR envelopes, pentatonic chime streaks, soft wooden thuds on misses, and live **Master Volume** + Mute controls.
 
 ---
 
@@ -83,27 +95,27 @@ electron/
   build-electron.mjs           # esbuild compiler -> dist-electron/main.cjs & preload.cjs
   dev-desktop.mjs              # Launches Vite + Electron seamlessly on Windows
   build-desktop.mjs            # Compiles Electron + offline Vite (base="./") + Windows .exe via electron-builder
-public/assets/models/          # 21 crafted sculta & bonedry .glb models (~1.45 MB total)
+public/assets/models/          # 21 crafted sculta & bonedry .glb models (~1.47 MB total)
 tools/generate-assets/         # Reproducible sculta (.sculta) & bonedry (.bd) generation pipeline
 src/
   three/
-    sceneKit.ts                # Sunlit Three.js renderer, lighting, clouds, particles & procedural fallbacks
+    sceneKit.ts                # Sunlit Three.js renderer, ACESFilmic lighting, clouds, particles & fallbacks
     assetLoader.ts             # GLTFLoader cache, SkeletonUtils.clone(), AnimationMixer & 6-skin tinting
-  config/                      # 4 locked Cambridge subjects, 12 CUP syllabuses, 6 3D hero skins, Scholar Ranks
-  data/                        # 300 curated Cambridge questions + procedural Math/CS generator
-  utils/                       # Fisher-Yates randomizer, Save v4 + Electron IPC bridge, Web Audio SFX synth
+  config/                      # 4 Cambridge subjects, individual Years 7–13, 12 CUP syllabuses, 6 skins, 8 ranks
+  data/                        # 384 curated Cambridge questions + 4-subject × 7-grade procedural generator
+  utils/                       # Fisher-Yates randomizer, Save v4 + Electron IPC bridge, musical Web Audio synth
   games/
-    td-3d/                     # Bastion 3D Tower Defense (3 floating biomes, 4 towers, Dragon Boss, 3-Crystal Meteor)
-    skytiles-3d/               # SkyTiles 3D: Quiz Drop (8-player sky survival vs 7 BoneDry AI rivals)
-    bossraid-3d/               # Boss Raid 3D: Relic Duel (1v1 3-phase boss fight with red floor telegraphs & Crits)
-  components/                  # Frameless desktop Navbar, full-viewport Hub, 360° 3D Vault, QuizModal, Progress, Recap
+    td-3d/                     # Tower Defense (3 floating biomes, 4 towers, Dragon Boss, 3-Crystal Meteor)
+    skytiles-3d/               # Tile Drop (4×4 beveled gold sky grid vs 7 BoneDry AI rivals)
+    bossraid-3d/               # Boss Battle (Cinematic Turn-Based 3D RPG Colosseum duel, 3 Boss phases)
+  components/                  # Tactile Warm Light Navbar, Home, 3-Step Play, 3D Skins Vault, Progress, QuizModal
 ```
 
 ## AI Tools & Credits Disclosure
 In accordance with **Cosmo Hacks 2026 Official Rules**:
 - **Runtime AI:** **None.** StudyFort 3D Desktop uses zero external AI APIs, cloud servers, or API keys at runtime.
-- **3D Authoring Tools:** Local pure-Rust WASM engines `sculta` (procedural 3D CAD/meshes) and `bonedry` (skeletal rigging, cloth physics, and procedural animations) were used to author all 21 `.glb` assets.
-- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official Cosmo Hacks 2026 build window to help implement the Electron desktop wrapper, Three.js 3D game engines, React/TypeScript HUD, and original Cambridge practice questions. Direction, product design, gameplay choices, verification, and final review were led by the student participant.
+- **3D Authoring Tools:** Local pure-Rust WASM engines `sculta` (procedural 3D CAD/meshes) and `bonedry` (skeletal rigging and procedural animations) were used to author all 21 `.glb` assets.
+- **Development AI Assistance:** AI coding assistance (Google Antigravity / Gemini) was used during the official Cosmo Hacks 2026 build window to help implement the Electron desktop wrapper, Three.js 3D game engines, Tactile Warm Light React/TypeScript UI, musical Web Audio synth, and original Cambridge practice questions. Product direction, visual references, gameplay design, testing, and final review were led by the student participant.
 - **Open-Source Libraries:** Electron, electron-builder, React, Vite, TypeScript, Tailwind CSS, Three.js, Lucide Icons, and `@fontsource` (bundled offline *Fredoka*, *Plus Jakarta Sans*, and *JetBrains Mono*).
 
 *Disclaimer: Independent student hackathon project; not affiliated with Cambridge Assessment International Education.*
