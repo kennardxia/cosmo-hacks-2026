@@ -44,8 +44,8 @@ export const SUBJECTS: SubjectMeta[] = [
     activeCardClass: 'bg-white border-blue-600 ring-2 ring-blue-100',
     bossName: 'Brass Automaton',
     bossTitle: 'Titan of Theorems',
-    bossPrimaryNum: 0xd98a1c,
-    bossSecondaryNum: 0x3b2f2f,
+    bossPrimaryNum: 0xc88238,
+    bossSecondaryNum: 0xe6b450,
     syllabuses: {
       'y7-9': {
         code: '0862',

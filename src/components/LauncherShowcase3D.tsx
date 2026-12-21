@@ -77,7 +77,7 @@ export function LauncherShowcase3D({
 
     void (async () => {
       await preloadModels([
-        'island_hub',
+        'td_island',
         'castle_keep',
         'tower_archer',
         'tower_ice',
@@ -85,6 +85,7 @@ export function LauncherShowcase3D({
         'skytile_pad',
         'colosseum_arena',
         'prop_tree_pine',
+        'prop_tree_oak',
         'hero_knight',
         'enemy_dragon',
         'boss_colossus',
@@ -92,12 +93,13 @@ export function LauncherShowcase3D({
       if (disposed) return;
 
       if (selectedMode === 'td-3d') {
-        const [island, castle, tArch, tIce, tree, dragon] = await Promise.all([
-          instantiateStaticModel('island_hub', 5.8, { restOnYZero: false }),
-          instantiateStaticModel('castle_keep', 4.3),
-          instantiateStaticModel('tower_archer', 2.3),
-          instantiateStaticModel('tower_ice', 2.3),
-          instantiateStaticModel('prop_tree_pine', 1.9),
+        const [island, castle, tArch, tIce, tree, oak, dragon] = await Promise.all([
+          instantiateStaticModel('td_island', 5.2, { restOnYZero: false }),
+          instantiateStaticModel('castle_keep', 3.9),
+          instantiateStaticModel('tower_archer', 2.2),
+          instantiateStaticModel('tower_ice', 2.2),
+          instantiateStaticModel('prop_tree_pine', 1.8),
+          instantiateStaticModel('prop_tree_oak', 1.8),
           instantiateMonsterActor('enemy_dragon', 'dragon', {
             targetHeight: 1.05,
             defaultClip: 'fly',
@@ -108,28 +110,29 @@ export function LauncherShowcase3D({
           dragon.dispose();
           return;
         }
-        if (island) stage.add(island);
+        if (island) {
+          island.position.y = 0.2;
+          stage.add(island);
+        }
         if (castle) {
-          castle.position.set(0, 0.12, -1.5);
+          castle.position.set(1.2, 0.2, -1.2);
           stage.add(castle);
         }
         if (tArch) {
-          tArch.position.set(-3.1, 0.1, 1.5);
+          tArch.position.set(-2.9, 0.2, 1.3);
           stage.add(tArch);
         }
         if (tIce) {
-          tIce.position.set(3.1, 0.1, 1.5);
+          tIce.position.set(2.8, 0.2, 1.5);
           stage.add(tIce);
         }
         if (tree) {
-          for (const [tx, tz] of [
-            [3.8, -1.8],
-            [-4.1, -1.2],
-          ] as [number, number][]) {
-            const tr = tree.clone(true);
-            tr.position.set(tx, 0.1, tz);
-            stage.add(tr);
-          }
+          tree.position.set(-3.6, 0.2, -1.6);
+          stage.add(tree);
+        }
+        if (oak) {
+          oak.position.set(-0.8, 0.2, -2.4);
+          stage.add(oak);
         }
         orbitingDragon = dragon;
         stage.add(dragon.group);

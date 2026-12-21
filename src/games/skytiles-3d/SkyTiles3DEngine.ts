@@ -248,7 +248,7 @@ export class SkyTiles3DEngine {
     this.buildSkyArena();
     this.currentQuestion = this.getNextQuestion();
 
-    void preloadModels(['hero_knight', 'skytile_pad', 'prop_tree_pine']).then(() =>
+    void preloadModels(['hero_knight', 'skytile_pad', 'ruin_island', 'prop_tree_pine']).then(() =>
       this.spawnAllContestants(playerSkin)
     );
 
@@ -346,40 +346,42 @@ export class SkyTiles3DEngine {
       this.bridges.push(br);
     }
 
-    // Scenic floating mini-islands with Ancient Ruined Stone Pillars (Matches Reference Image 2!)
-    const ruinStoneMat = flatMat(0xd6ccb8, { roughness: 0.88 });
-    const decoCoords: [number, number, number, number][] = [
-      [-15.5, -1.8, -8.5, 3.2],
-      [15.8, -1.4, -7.8, 3.4],
-      [-17.2, -4.5, 9.5, 2.5],
-      [17.5, -4.0, 10.2, 2.6],
-    ];
-    decoCoords.forEach(([x, y, z, r], idx) => {
-      const ig = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.84, 0.8, 7), flatMat(0x52ad45));
-      const bot = new THREE.Mesh(new THREE.ConeGeometry(r * 0.84, r * 1.65, 7), flatMat(0x7c6450));
-      bot.rotation.x = Math.PI;
-      bot.position.y = -0.4 - r * 0.82;
-      ig.add(top, bot);
-
-      if (idx < 2) {
-        // Ancient stone ruin pillar + lintel block!
-        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.4, 0.85), ruinStoneMat);
-        p1.position.set(-0.6, 2.0, 0);
-        const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.2, 0.75), ruinStoneMat);
-        p2.position.set(0.8, 1.4, 0.2);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.35, 1.15), ruinStoneMat);
-        cap.position.set(-0.6, 3.8, 0);
-        p1.castShadow = true;
-        p2.castShadow = true;
-        ig.add(p1, p2, cap);
+    // Sculpted Floating Ancient Stone Ruin Islands with Boolean-Cut Archways & Trees (Reference Image 5!)
+    void instantiateStaticModel('ruin_island', undefined, {
+      centerXZ: true,
+      restOnYZero: false,
+    }).then((ruin) => {
+      if (this.disposed) return;
+      if (ruin) {
+        const leftRuin = ruin.clone(true);
+        leftRuin.scale.setScalar(1.38);
+        leftRuin.position.set(-15.4, -0.6, -7.8);
+        leftRuin.rotation.y = 0.55;
+        const rightRuin = ruin.clone(true);
+        rightRuin.scale.setScalar(1.42);
+        rightRuin.position.set(15.8, -0.4, -7.2);
+        rightRuin.rotation.y = -0.65;
+        const backLeft = ruin.clone(true);
+        backLeft.scale.setScalar(0.85);
+        backLeft.position.set(-17.8, -3.6, 8.8);
+        backLeft.rotation.y = 1.4;
+        const backRight = ruin.clone(true);
+        backRight.scale.setScalar(0.9);
+        backRight.position.set(18.0, -3.2, 9.2);
+        backRight.rotation.y = -1.2;
+        this.scene.add(leftRuin, rightRuin, backLeft, backRight);
       } else {
-        const tr = createLowPolyTree('pine', 0.9);
+        const ig = new THREE.Group();
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.7, 0.8, 7), flatMat(0x52ad45));
+        const bot = new THREE.Mesh(new THREE.ConeGeometry(2.7, 5.2, 7), flatMat(0x7c6450));
+        bot.rotation.x = Math.PI;
+        bot.position.y = -3.0;
+        const tr = createLowPolyTree('pine', 0.95);
         tr.position.y = 0.35;
-        ig.add(tr);
+        ig.add(top, bot, tr);
+        ig.position.set(-15.5, -1.8, -8.5);
+        this.scene.add(ig);
       }
-      ig.position.set(x, y, z);
-      this.scene.add(ig);
     });
 
     for (let i = 0; i < 12; i++) {
@@ -509,12 +511,31 @@ export class SkyTiles3DEngine {
       this.player.actor.playOneShot('jump', 0.45, 0.06);
       this.particles.burst(this.player.pos.clone().setY(0.1), 0xe2e8f0, 7, 4, 0.55);
       sfx.jump();
-    } else if (k === 'f') {
+    } else if (k === 'q') {
+      this.triggerDash();
+    } else if (k === 'f' || k === 'r') {
       this.useHintPerk();
     } else if (k === 'p' || k === 'escape') {
       this.togglePause();
     }
   };
+
+  triggerDash(): void {
+    if (!this.player || !this.player.alive || this.paused) return;
+    const p = this.player;
+    const dirX = Math.sin(p.facing);
+    const dirZ = Math.cos(p.facing);
+    p.pos.x = Math.max(-7.5, Math.min(7.5, p.pos.x + dirX * 3.1));
+    p.pos.z = Math.max(-7.5, Math.min(7.5, p.pos.z + dirZ * 3.1));
+    if (p.grounded) {
+      p.velY = 5.0;
+      p.grounded = false;
+    }
+    p.actor.playOneShot('jump', 0.35, 0.05);
+    this.particles.burst(p.pos.clone().setY(0.4), 0x38bdf8, 14, 6, 0.7);
+    sfx.jump();
+    this.emitSnap();
+  }
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.key.toLowerCase());

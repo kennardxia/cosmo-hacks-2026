@@ -153,10 +153,10 @@ export class Td3DEngine {
   private onEnd: (snap: Td3DSnapshot) => void;
   private onFloatText: (ev: FloatingTextEvent) => void;
 
-  // Orbit Camera
-  private camYaw = 0.0;
-  private camPitch = 0.72;
-  private camDist = 31.5;
+  // Orbit Camera (3/4 Hero Isometric framing showcasing sculpted floating cliff underside & waterfall!)
+  private camYaw = 0.08;
+  private camPitch = 0.56;
+  private camDist = 32.0;
   private rightDragging = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -241,6 +241,8 @@ export class Td3DEngine {
 
     // Preload all TD Sculta + BoneDry GLB assets asynchronously
     void preloadModels([
+      'td_island',
+      'ruin_island',
       'build_pedestal',
       'tower_archer',
       'tower_ice',
@@ -250,6 +252,7 @@ export class Td3DEngine {
       'spawn_portal',
       'bridge_timber',
       'prop_tree_pine',
+      'prop_tree_oak',
       'prop_cactus',
       'prop_rock',
       'enemy_goblin',
@@ -344,158 +347,159 @@ export class Td3DEngine {
   private buildFloatingIslandWorld(): THREE.Mesh {
     const b = this.biome;
 
-    // 1. Sculpted Floating Cliff-Edge Island (layered earth + tapered rocky crags!)
-    const topDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(34, 1.4, 23),
-      flatMat(b.groundHex, { roughness: 0.85 })
+    // Invisible oval hit surface for smooth Meteor Targeting raycasts
+    const hitPlane = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.5, 18.5, 0.1, 24),
+      new THREE.MeshBasicMaterial({ visible: false })
     );
-    topDeck.position.y = -0.7;
-    topDeck.receiveShadow = true;
-    this.scene.add(topDeck);
+    hitPlane.scale.set(1, 1, 0.70);
+    hitPlane.position.y = -0.05;
+    this.scene.add(hitPlane);
 
-    // Sculpted cliff skirt layers tapering beneath the plateau
-    const cliffUpper = new THREE.Mesh(
-      new THREE.BoxGeometry(32.4, 2.2, 21.4),
+    // 1. SCULPTED FLOATING CLIFF-EDGE ISLAND (.glb from Sculta!)
+    //    Organic oval grass deck, scalloped cliff rim, jagged rocky underside, hanging roots & floating boulders!
+    const fallbackIsland = new THREE.Group();
+    const fbTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.4, 17.6, 1.2, 16),
+      flatMat(b.groundHex, { roughness: 0.84 })
+    );
+    fbTop.scale.set(1, 1, 0.68);
+    fbTop.position.y = -0.6;
+    fbTop.receiveShadow = true;
+    const fbBot = new THREE.Mesh(
+      new THREE.ConeGeometry(16.8, 10.4, 14),
       flatMat(b.cliffHex, { roughness: 0.94 })
     );
-    cliffUpper.position.y = -2.45;
-    this.scene.add(cliffUpper);
+    fbBot.rotation.x = Math.PI;
+    fbBot.scale.set(1, 1, 0.68);
+    fbBot.position.y = -6.2;
+    fallbackIsland.add(fbTop, fbBot);
+    this.scene.add(fallbackIsland);
 
-    const cliffMid = new THREE.Mesh(
-      new THREE.BoxGeometry(27.5, 2.6, 17.2),
-      flatMat(0x5d4936, { roughness: 0.96 })
-    );
-    cliffMid.position.y = -4.75;
-    this.scene.add(cliffMid);
+    void instantiateStaticModel('td_island', undefined, {
+      centerXZ: true,
+      restOnYZero: false,
+    }).then((islModel) => {
+      if (this.disposed || !islModel) return;
+      this.scene.remove(fallbackIsland);
+      islModel.traverse((obj) => {
+        const m = obj as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.receiveShadow = true;
+        m.castShadow = true;
+        if (m.material instanceof THREE.MeshStandardMaterial) {
+          const cloned = m.material.clone();
+          const n = (cloned.name || m.name || '').toLowerCase();
+          if (n.includes('grass')) cloned.color.setHex(b.groundHex);
+          else if (n.includes('cliff') || n.includes('crag') || n.includes('float_rock')) {
+            cloned.color.setHex(b.cliffHex);
+          }
+          m.material = cloned;
+        }
+      });
+      this.scene.add(islModel);
+    });
 
-    // Jagged underside stalactite crags
-    const cragMat = flatMat(0x4a3b2c, { roughness: 0.98 });
-    const cragCoords: [number, number, number, number][] = [
-      [-10, -4, 4.6, 5.2],
-      [0, 0, 6.2, 7.2],
-      [10, 4, 4.4, 5.0],
-      [-8, 5, 3.8, 4.4],
-      [9, -5, 4.0, 4.8],
-    ];
-    for (const [cx, cz, r, h] of cragCoords) {
-      const crag = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), cragMat);
-      crag.rotation.x = Math.PI;
-      crag.position.set(cx, -6.0 - h * 0.35, cz);
-      this.scene.add(crag);
-    }
+    // 2. Animated North-to-South Flowing River & Dramatic Front Cliff Waterfall (Matches Reference Image 2!)
+    if (b.riverX !== undefined) {
+      const rx = b.riverX;
+      // Recessed dark riverbed border + gleaming blue surface running North (-12) -> South (+12.4)
+      const bed = new THREE.Mesh(
+        new THREE.BoxGeometry(3.35, 0.08, 24.4),
+        flatMat(0x6b563c, { roughness: 0.92 })
+      );
+      bed.position.set(rx, 0.02, 0.1);
+      this.scene.add(bed);
 
-    // Raised scenic rim hills around corners
-    const rimMat = flatMat(b.groundHex, { roughness: 0.82 });
-    for (const [hx, hz, rx, ry, rz] of [
-      [-15.5, -10.5, 3.2, 1.5, 2.4],
-      [15.5, -10.5, 3.4, 1.7, 2.5],
-      [-15.2, 10.2, 3.0, 1.3, 2.3],
-      [15.6, 10.4, 3.2, 1.5, 2.4],
-    ] as [number, number, number, number, number][]) {
-      const hill = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rimMat);
-      hill.scale.set(rx, ry, rz);
-      hill.position.set(hx, ry * 0.35, hz);
-      hill.receiveShadow = true;
-      hill.castShadow = true;
-      this.scene.add(hill);
-    }
-
-    // 2. Animated Flowing River with Shore Stones & Foam Streaks
-    if (b.riverZ !== undefined) {
       const river = new THREE.Mesh(
-        new THREE.BoxGeometry(34.4, 0.14, 2.55),
+        new THREE.BoxGeometry(2.75, 0.14, 24.6),
         flatMat(b.waterHex, {
-          roughness: 0.16,
-          metalness: 0.15,
+          roughness: 0.14,
+          metalness: 0.14,
           emissive: 0x0284c7,
-          emissiveIntensity: 0.25,
+          emissiveIntensity: 0.28,
         })
       );
-      river.position.set(0, 0.03, b.riverZ);
+      river.position.set(rx, 0.05, 0.15);
       this.scene.add(river);
 
-      // Waterfall spilling off both floating edges!
-      for (const sideX of [-17.15, 17.15]) {
-        const fall = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 12, 2.35),
-          flatMat(b.waterHex, { emissive: 0x0284c7, emissiveIntensity: 0.25, transparent: true, opacity: 0.88 })
-        );
-        fall.position.set(sideX, -6, b.riverZ);
-        this.scene.add(fall);
-      }
+      // Dramatic cascading cliff waterfall spilling over the FRONT edge (+Z) into the clouds!
+      const fallMain = new THREE.Mesh(
+        new THREE.BoxGeometry(2.65, 13.5, 0.42),
+        flatMat(b.waterHex, {
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.30,
+          transparent: true,
+          opacity: 0.88,
+        })
+      );
+      fallMain.position.set(rx, -6.6, 12.45);
+      this.scene.add(fallMain);
 
-      // Animated white foam streaks scrolling along the water
+      const fallFoam = new THREE.Mesh(
+        new THREE.BoxGeometry(2.85, 0.42, 0.65),
+        new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.88 })
+      );
+      fallFoam.position.set(rx, 0.08, 12.35);
+      this.scene.add(fallFoam);
+
+      // Animated white foam streaks flowing southward toward the waterfall!
       const foamMat = new THREE.MeshBasicMaterial({
         color: 0xe0f2fe,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
       });
       for (let i = 0; i < 16; i++) {
-        const streak = new THREE.Mesh(new THREE.BoxGeometry(1.5 + (i % 3) * 0.7, 0.04, 0.18), foamMat);
-        streak.position.set(-16 + i * 2.2, 0.12, b.riverZ + ((i % 3) - 1) * 0.65);
+        const streak = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 1.3 + (i % 3) * 0.55), foamMat);
+        streak.position.set(rx + ((i % 3) - 1) * 0.68, 0.14, -11.5 + i * 1.55);
         this.scene.add(streak);
         this.riverFoamStreaks.push(streak);
       }
 
-      // Riverbank stones using InstancedMesh
+      // Riverbank stones using InstancedMesh along both banks
       const shoreGeo = new THREE.DodecahedronGeometry(0.32, 0);
       const shoreMat = flatMat(0x94a3b8, { roughness: 0.9 });
-      const shoreInst = new THREE.InstancedMesh(shoreGeo, shoreMat, 48);
+      const shoreInst = new THREE.InstancedMesh(shoreGeo, shoreMat, 44);
       const dummy = new THREE.Object3D();
-      for (let i = 0; i < 48; i++) {
-        const side = i % 2 === 0 ? -1.42 : 1.42;
-        dummy.position.set(-16 + (i / 48) * 32, 0.08, b.riverZ + side + (Math.sin(i * 3.1) * 0.18));
-        dummy.scale.set(0.7 + (i % 3) * 0.35, 0.45, 0.75 + (i % 2) * 0.3);
+      for (let i = 0; i < 44; i++) {
+        const side = i % 2 === 0 ? -1.68 : 1.68;
+        const zz = -11.2 + (i / 44) * 22.8;
+        dummy.position.set(rx + side + Math.sin(i * 3.1) * 0.16, 0.10, zz);
+        dummy.scale.set(0.75 + (i % 3) * 0.3, 0.45, 0.75 + (i % 2) * 0.3);
         dummy.rotation.y = i * 1.1;
         dummy.updateMatrix();
         shoreInst.setMatrixAt(i, dummy.matrix);
       }
       this.scene.add(shoreInst);
 
-      // Floating cliff boulders drifting around the floating island rim (Matches Reference Image 1!)
-      const rockMat = flatMat(0x6e5945, { roughness: 0.94 });
-      for (const [rx, ry, rz, rs] of [
-        [-18.8, -2.6, 8.8, 0.85],
-        [-19.6, -4.8, 5.2, 0.55],
-        [18.8, -2.8, 8.4, 0.9],
-        [19.5, -5.2, 4.6, 0.58],
-        [-18.4, -3.4, -7.8, 0.72],
-        [18.6, -3.2, -7.6, 0.78],
-      ] as [number, number, number, number][]) {
-        const bld = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
-        bld.position.set(rx, ry, rz);
-        bld.rotation.set(rx, ry, rz);
-        this.scene.add(bld);
-      }
-
-      // Scenic medieval wooden fences along cliffside edges!
+      // Scenic medieval wooden fences framing cliffside edges (Reference Image 2!)
       const fencePostMat = flatMat(0x6b4423, { roughness: 0.88 });
       const fenceRailMat = flatMat(0x8c5b30, { roughness: 0.84 });
       const fenceSegments: [number, number, number, number][] = [
-        [-13.5, 10.6, -6.5, 10.6],
-        [6.5, 10.6, 13.5, 10.6],
-        [-13.5, -10.6, -6.5, -10.6],
-        [6.5, -10.6, 13.5, -10.6],
+        [-11.8, 8.8, -5.2, 10.6],
+        [4.8, 10.4, 11.4, 8.4],
+        [-11.4, -9.2, -5.2, -10.8],
+        [5.0, -10.6, 11.4, -8.8],
       ];
       for (const [x1, z1, x2, z2] of fenceSegments) {
         const len = Math.hypot(x2 - x1, z2 - z1);
-        const railTop = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fenceRailMat);
+        const ang = Math.atan2(x2 - x1, z2 - z1);
+        const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, len), fenceRailMat);
         railTop.position.set((x1 + x2) / 2, 0.58, (z1 + z2) / 2);
-        const railBot = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.1), fenceRailMat);
+        railTop.rotation.y = ang;
+        const railBot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, len), fenceRailMat);
         railBot.position.set((x1 + x2) / 2, 0.30, (z1 + z2) / 2);
+        railBot.rotation.y = ang;
         this.scene.add(railTop, railBot);
         const posts = 5;
         for (let p = 0; p <= posts; p++) {
-          const px = x1 + ((x2 - x1) * p) / posts;
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), fencePostMat);
-          post.position.set(px, 0.38, z1);
+          const t = p / posts;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.78, 0.15), fencePostMat);
+          post.position.set(x1 + (x2 - x1) * t, 0.38, z1 + (z2 - z1) * t);
           post.castShadow = true;
           this.scene.add(post);
         }
       }
-
-      // Timber bridge anchors (swapped asynchronously to Sculta bridge_timber.glb!)
-      // Fallback planks are rendered only if GLB fails to load.
     }
 
     // 3. Winding 3D Road Segments + InstancedMesh Cobblestones & Grass Tufts!
@@ -565,10 +569,11 @@ export class Td3DEngine {
     for (let i = 0; i < tuftCount * 3 && placed < tuftCount; i++) {
       const gx = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 30 - 15;
       const gz = ((Math.cos(i * 78.233) * 19341.231) % 1) * 20 - 10;
-      const x = Math.max(-15.5, Math.min(15.5, gx));
-      const z = Math.max(-10, Math.min(10, gz));
-      if (b.riverZ !== undefined && Math.abs(z - b.riverZ) < 1.9) continue;
-      if (b.buildPads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue;
+      const x = Math.max(-15.0, Math.min(15.0, gx));
+      const z = Math.max(-9.6, Math.min(9.6, gz));
+      if ((x / 16.2) ** 2 + (z / 10.6) ** 2 > 0.92) continue;
+      if (b.riverX !== undefined && Math.abs(x - b.riverX) < 2.2) continue;
+      if (b.buildPads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.8)) continue;
       dummy.position.set(x, 0.18, z);
       dummy.rotation.y = i * 1.7;
       dummy.scale.setScalar(0.65 + (i % 4) * 0.22);
@@ -649,26 +654,28 @@ export class Td3DEngine {
       const endPt = b.path[b.path.length - 1];
       const treeModel: ModelName = b.treeStyle === 'cactus' ? 'prop_cactus' : 'prop_tree_pine';
 
-      const [castleGlb, portalGlb, pedGlb, bridgeGlb, treeGlb, rockGlb] = await Promise.all([
-        instantiateStaticModel('castle_keep', 5.2),
-        instantiateStaticModel('spawn_portal', 3.4),
-        instantiateStaticModel('build_pedestal', 0.3),
-        b.riverZ !== undefined ? instantiateStaticModel('bridge_timber', 1.15) : Promise.resolve(null),
+      const [castleGlb, portalGlb, pedGlb, bridgeGlb, treeGlb, oakGlb, rockGlb] = await Promise.all([
+        instantiateStaticModel('castle_keep', 5.6),
+        instantiateStaticModel('spawn_portal', 3.6),
+        instantiateStaticModel('build_pedestal', 0.44),
+        b.riverX !== undefined ? instantiateStaticModel('bridge_timber', 1.45) : Promise.resolve(null),
         instantiateStaticModel(treeModel, 2.7),
+        b.id === 'valley' ? instantiateStaticModel('prop_tree_oak', 2.8) : Promise.resolve(null),
         instantiateStaticModel('prop_rock', 0.95),
       ]);
       if (this.disposed) return;
 
-      // Sculta Medieval Timber Bridges across river
-      if (b.riverZ !== undefined) {
-        for (const bx of [-7, 0, 7]) {
+      // Sculta Arched Wooden Bridges spanning the North-South river!
+      if (b.riverX !== undefined && b.bridgeZs) {
+        for (const bz of b.bridgeZs) {
           if (bridgeGlb) {
             const br = bridgeGlb.clone(true);
-            br.position.set(bx, 0.05, b.riverZ);
+            br.position.set(b.riverX, 0.02, bz);
+            br.rotation.y = Math.PI / 2;
             this.scene.add(br);
           } else {
-            const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 3.2), flatMat(0x8c562b));
-            deck.position.set(bx, 0.18, b.riverZ);
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.24, 2.2), flatMat(0x8c562b));
+            deck.position.set(b.riverX, 0.18, bz);
             this.scene.add(deck);
           }
         }
@@ -682,7 +689,7 @@ export class Td3DEngine {
 
       // Spawn Portal at start
       if (portalGlb) {
-        portalGlb.position.set(startPt.x - 0.3, 0, startPt.z);
+        portalGlb.position.set(startPt.x - 0.6, 0, startPt.z);
         this.scene.add(portalGlb);
       }
 
@@ -698,10 +705,15 @@ export class Td3DEngine {
         });
       }
 
-      // Biome Trees & Rocks
-      for (const [tx, tz, sc] of b.trees) {
-        const tree = treeGlb ? treeGlb.clone(true) : createLowPolyTree(b.treeStyle, sc);
-        if (treeGlb && b.treeStyle === 'snowpine') {
+      // Biome Trees (Alternating Pine + Broadleaf Oak in Emerald Valley!) & Rocks
+      b.trees.forEach(([tx, tz, sc], idx) => {
+        const useOak = oakGlb && idx % 2 === 1;
+        const tree = useOak
+          ? oakGlb.clone(true)
+          : treeGlb
+            ? treeGlb.clone(true)
+            : createLowPolyTree(b.treeStyle, sc);
+        if (!useOak && treeGlb && b.treeStyle === 'snowpine') {
           tree.traverse((obj) => {
             const m = obj as THREE.Mesh;
             if (m.isMesh && m.material instanceof THREE.MeshStandardMaterial) {
@@ -717,14 +729,14 @@ export class Td3DEngine {
         tree.position.set(tx, 0, tz);
         tree.rotation.y = tx * 0.85;
         this.scene.add(tree);
-      }
+      });
 
       if (rockGlb) {
         for (const [rx, rz, sc] of [
-          [-14.5, -9.2, 1.1],
-          [14.2, -9.4, 1.0],
-          [-14.6, 9.2, 0.95],
-          [11.8, 9.5, 1.05],
+          [-13.0, -7.8, 1.05],
+          [12.2, -7.2, 1.0],
+          [-12.6, 7.6, 0.95],
+          [11.2, 7.8, 1.05],
         ] as [number, number, number][]) {
           const rk = rockGlb.clone(true);
           rk.scale.setScalar(sc);
@@ -735,7 +747,7 @@ export class Td3DEngine {
       }
     })();
 
-    return topDeck;
+    return hitPlane;
   }
 
   private buildTowerGroup(kind: TowerKind, level: 1 | 2 | 3): { group: THREE.Group; turret: THREE.Object3D } {
@@ -1608,10 +1620,10 @@ export class Td3DEngine {
       this.updateSim(simDt);
       this.particles.update(rawDt);
 
-      // Animate flowing river foam, pulsing hover ring, drifting clouds, bobbing mini islands
+      // Animate flowing river foam southward toward the front cliff waterfall!
       for (const f of this.riverFoamStreaks) {
-        f.position.x += rawDt * 3.8;
-        if (f.position.x > 16.5) f.position.x = -16.5;
+        f.position.z += rawDt * 3.6;
+        if (f.position.z > 11.8) f.position.z = -11.5;
       }
       if (this.hoverRing.visible) {
         const pulse = 1 + Math.sin(this.elapsed * 7) * 0.07;

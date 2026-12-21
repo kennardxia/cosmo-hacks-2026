@@ -33,7 +33,8 @@ interface SkyTiles3DViewProps {
     questionId: string,
     isCorrect: boolean,
     sessionStreak: number,
-    isProcedural?: boolean
+    isProcedural?: boolean,
+    questionObj?: Question
   ) => { newlyMastered: boolean };
   onComplete: (result: GameSessionResult) => void;
   onExit: () => void;
@@ -79,12 +80,13 @@ export function SkyTiles3DView({
           q.source.id,
           true,
           streak,
-          q.source.isProcedural
+          q.source.isProcedural,
+          q.source
         );
         if (newlyMastered) s.newlyMasteredIds.push(q.source.id);
       } else {
-        if (!q.source.isProcedural) s.missed.push(q.source);
-        onAnswerRecorded(q.source.id, false, 0, q.source.isProcedural);
+        s.missed.push(q.source);
+        onAnswerRecorded(q.source.id, false, 0, q.source.isProcedural, q.source);
       }
     },
     [onAnswerRecorded]
@@ -322,25 +324,25 @@ export function SkyTiles3DView({
           <div className="pointer-events-auto flex items-center gap-2">
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))}
-              title="Jump across sky tiles (Space) — 2x Streak gives Speed Boost!"
-              className={`btn-tactile flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
+              onClick={() => engineRef.current?.triggerDash()}
+              title="Forward Dash [Q] (or Space to Jump) — 2× Streak grants passive Speed Boost!"
+              className={`btn-tactile flex h-[70px] w-[80px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
                 snap.speedBoosted ? 'border-blue-500' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
               <DashSkillSvg className="h-8 w-8" />
-              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">JUMP [SPC]</span>
+              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">DASH [Q]</span>
             </button>
 
             <div
               title="Cloud Shield — Reach 4× Streak to auto-save from 1 wrong tile drop!"
-              className={`flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md ${
+              className={`flex h-[70px] w-[80px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md ${
                 snap.cloudShield ? 'border-sky-500' : 'border-slate-200 opacity-65'
               }`}
             >
               <CrestShieldIcon className="h-8 w-8" />
               <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">
-                {snap.cloudShield ? 'SHIELD ON' : 'SHIELD'}
+                {snap.cloudShield ? 'SHIELD ON' : 'SHIELD [E]'}
               </span>
             </div>
 
@@ -348,15 +350,15 @@ export function SkyTiles3DView({
               type="button"
               disabled={!snap.hintAvailable}
               onClick={() => engineRef.current?.useHintPerk()}
-              title="Freeze & Hint — Reach 2× Streak to crack 1 wrong tile [F]"
-              className={`btn-tactile flex h-[70px] w-[78px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
+              title="Freeze & Hint [R / F] — Reach 2× Streak to add +2.5s & crack 1 wrong tile!"
+              className={`btn-tactile flex h-[70px] w-[80px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 bg-white shadow-md cursor-pointer ${
                 snap.hintAvailable
                   ? 'border-blue-500 animate-pulse-soft'
                   : 'border-slate-200 opacity-55 cursor-not-allowed'
               }`}
             >
               <FrostTowerSvg className="h-8 w-8" />
-              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">FREEZE [F]</span>
+              <span className="mt-0.5 text-[10px] font-extrabold text-slate-700">FREEZE [R]</span>
             </button>
           </div>
         </div>

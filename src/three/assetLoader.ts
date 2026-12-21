@@ -23,8 +23,11 @@ export type ModelName =
   | 'bridge_timber'
   | 'skytile_pad'
   | 'island_hub'
+  | 'td_island'
+  | 'ruin_island'
   | 'colosseum_arena'
   | 'prop_tree_pine'
+  | 'prop_tree_oak'
   | 'prop_cactus'
   | 'prop_rock'
   | 'hero_knight'
@@ -165,7 +168,7 @@ function tintScultaCharacterMaterials(
       } else if ((tag.includes('visor') || tag.includes('core_glow')) && palette.visorHex !== undefined) {
         m.color.setHex(palette.visorHex);
         m.emissive.setHex(palette.visorHex);
-        m.emissiveIntensity = 1.1;
+        m.emissiveIntensity = 1.2;
       } else if ((tag.includes('trim') || tag.includes('shield')) && palette.trimHex !== undefined) {
         m.color.setHex(palette.trimHex);
       } else if (tag.includes('weapon') && palette.weaponHex !== undefined) {
@@ -178,7 +181,6 @@ function tintScultaCharacterMaterials(
           tag.includes('head') ||
           tag.includes('arm_')) &&
         !tag.includes('boot') &&
-        !tag.includes('leg') &&
         !tag.includes('weapon') &&
         !tag.includes('shield') &&
         !tag.includes('visor') &&
@@ -221,9 +223,7 @@ function attachHeroSkinExtras(
   hatGroup.position.set(0, headNode ? 0.50 : 2.02, 0);
 
   if (spec.headgear === 'plume') {
-    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.42), capeMat);
-    plume.position.set(0, 0.10, -0.02);
-    hatGroup.add(plume);
+    // Sculpted curved golden plume is already crafted directly into hero_knight.glb!
   } else if (spec.headgear === 'hood') {
     const hood = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.36, 6), capeMat);
     hood.position.set(0, 0.14, -0.06);
@@ -488,6 +488,7 @@ export async function instantiateMonsterActor(
         armorHex: opts.primaryHex,
         trimHex: opts.accentHex,
         capeHex: opts.capeHex ?? opts.primaryHex,
+        visorHex: 0x38e8ff,
       });
     }
 

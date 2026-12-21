@@ -85,13 +85,13 @@ export class BossRaid3DEngine {
   private clouds: THREE.Group[] = [];
   private beams: EnergyBeam[] = [];
 
-  private heroHome = new THREE.Vector3(-4.2, 0, 4.3);
-  private bossHome = new THREE.Vector3(2.4, 0, -3.0);
+  private heroHome = new THREE.Vector3(-2.9, 0, 3.2);
+  private bossHome = new THREE.Vector3(2.0, 0, -2.5);
 
-  // Camera cinematic target
-  private camPosTarget = new THREE.Vector3(-6.8, 5.5, 12.2);
-  private camLookTarget = new THREE.Vector3(0.2, 1.85, -1.0);
-  private camLookCurrent = new THREE.Vector3(0.2, 1.85, -1.0);
+  // Camera sits cleanly INSIDE the 13.5-radius Colosseum wall so the foreground wall never clips the Hero!
+  private camPosTarget = new THREE.Vector3(-5.6, 4.3, 8.2);
+  private camLookTarget = new THREE.Vector3(0.5, 2.0, -1.4);
+  private camLookCurrent = new THREE.Vector3(0.5, 2.0, -1.4);
 
   // Turn-based RPG State
   private turn = 1;
@@ -171,9 +171,13 @@ export class BossRaid3DEngine {
     this.scene.add(this.shieldDome);
 
     this.buildColosseum();
-    void preloadModels(['hero_knight', 'boss_colossus', 'colosseum_arena', 'crystal_shrine']).then(
-      () => this.spawnActors(skinId)
-    );
+    void preloadModels([
+      'hero_knight',
+      'boss_colossus',
+      'colosseum_arena',
+      'ruin_island',
+      'crystal_shrine',
+    ]).then(() => this.spawnActors(skinId));
 
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
@@ -244,49 +248,37 @@ export class BossRaid3DEngine {
     innerSeal.position.y = 0.04;
     this.scene.add(innerSeal);
 
-    // Classical Arched Sandstone Colosseum Gallery + Royal Golden Banners
-    const wallMat = flatMat(0xd9c9aa, { roughness: 0.85 });
-    const trimMat = flatMat(0xc4b18e, { roughness: 0.88 });
+    // Hanging Royal Golden Banners suspended cleanly around the sculpted Sculta Colosseum arches!
     const bannerMat = flatMat(0xdca029, { roughness: 0.52, metalness: 0.25, side: THREE.DoubleSide });
-    const archCount = 9;
-    for (let i = 0; i < archCount; i++) {
-      const a = Math.PI * 0.85 + ((i + 0.5) / archCount) * (Math.PI * 1.3);
-      const wallSeg = new THREE.Group();
-      wallSeg.position.set(Math.cos(a) * 14.3, 0, Math.sin(a) * 14.3);
-      wallSeg.lookAt(0, 0, 0);
-
-      const pierL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.6, 1.0), wallMat);
-      pierL.position.set(-2.3, 2.8, 0);
-      const pierR = pierL.clone();
-      pierR.position.x = 2.3;
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.78, 1.25), trimMat);
-      cornice.position.set(0, 5.85, 0);
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.15, 0.75), wallMat);
-      parapet.position.set(0, 0.58, 0);
-      wallSeg.add(pierL, pierR, cornice, parapet);
-
-      if (i % 2 === 0) {
-        const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.7), bannerMat);
-        banner.position.set(-2.3, 3.4, 0.56);
-        wallSeg.add(banner);
-      }
-      this.scene.add(wallSeg);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI * 0.9 + ((i + 0.5) / 6) * (Math.PI * 1.2);
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.55), bannerMat);
+      banner.position.set(Math.cos(a) * 12.85, 3.15, Math.sin(a) * 12.85);
+      banner.lookAt(0, 3.15, 0);
+      this.scene.add(banner);
     }
 
-    // Distant sunlit floating island with waterfall framed through the stone arches
-    const distIsl = new THREE.Group();
-    const distTop = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 4.4, 1.3, 8), flatMat(0x52ad45));
-    const distBot = new THREE.Mesh(new THREE.ConeGeometry(4.4, 8.2, 8), flatMat(0x7c6450));
-    distBot.rotation.x = Math.PI;
-    distBot.position.y = -4.75;
-    const distFall = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 12, 0.35),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.86 })
-    );
-    distFall.position.set(0, -5.5, 4.2);
-    distIsl.add(distTop, distBot, distFall);
-    distIsl.position.set(16, 2.8, -32);
-    this.scene.add(distIsl);
+    // Sculpted Floating Waterfall Sky Islands framed cleanly through the boolean-cut Colosseum arches!
+    void instantiateStaticModel('ruin_island', undefined, {
+      centerXZ: true,
+      restOnYZero: false,
+    }).then((ruin) => {
+      if (this.disposed || !ruin) return;
+      const islA = ruin.clone(true);
+      islA.scale.setScalar(1.35);
+      islA.position.set(16.5, 3.4, -30);
+      islA.rotation.y = -0.6;
+      const fallA = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 13, 0.3),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.86 })
+      );
+      fallA.position.set(16.5, -3.2, -26.4);
+      const islB = ruin.clone(true);
+      islB.scale.setScalar(1.05);
+      islB.position.set(-18.5, 5.2, -32);
+      islB.rotation.y = 0.9;
+      this.scene.add(islA, fallA, islB);
+    });
 
     for (let i = 0; i < 7; i++) {
       const cl = createCloudMesh(1.3 + (i % 3) * 0.4);
@@ -343,8 +335,8 @@ export class BossRaid3DEngine {
   }
 
   private resetCameraHome(): void {
-    this.camPosTarget.set(-6.8, 5.5, 12.2);
-    this.camLookTarget.set(0.2, 1.85, -1.0);
+    this.camPosTarget.set(-5.6, 4.3, 8.2);
+    this.camLookTarget.set(0.5, 2.0, -1.4);
   }
 
   /**
