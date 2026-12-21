@@ -17,11 +17,13 @@ out/
 *.AppImage
 *.dmg
 
-# Local external 3D authoring tool repositories (never track in repo)
+# Local external 3D authoring tool repositories & intermediate generator outputs (never track)
 sculta/
 bonedry/
 tools/generate-assets/previews/
 tools/generate-assets/raw_meshes/
+tools/generate-assets/sculta/
+tools/generate-assets/bonedry/
 
 # Environment & secrets
 .env

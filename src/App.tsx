@@ -565,7 +565,7 @@ export default function App() {
                 .
               </p>
               <p>
-                <strong className="text-[var(--sf-text)]">3D Asset Pipeline (28 Models):</strong> All
+                <strong className="text-[var(--sf-text)]">3D Asset Pipeline (27 Models):</strong> All
                 stylized 3D maps, towers, cyber-briefcase, optics golf table &amp; brass cannon,
                 alchemy workbench, heroes, enemies, and bosses were sculpted in <code>sculta</code>{' '}
                 and multi-joint rigged &amp; animated in <code>bonedry</code> into local{' '}

@@ -573,24 +573,6 @@ thruster = cone(0.72, 0.12, 0.82, segs=6, z0=-2.54)
   | mat("tile_glow", color=(0.30, 0.86, 1.0), emissive=(0.16, 0.74, 0.99), emissive_strength=1.65)
 `,
 
-  island_hub: `
-smooth(32)
-meadow = revolve([(0.05, 0), (4.6, 1.8), (6.8, 3.6), (7.6, 4.9), (7.9, 5.65), (7.6, 5.85), (0.05, 5.85)], segs=14)
-  | move(0, 0, -5.85)
-  | mat("isl_rock", color=(0.52, 0.40, 0.29), roughness=0.94)
-grass_cap = cyl(7.85, 0.55, segs=14, z0=-0.42)
-  | bevel(top_rim, 0.14, segs=1)
-  | mat("isl_grass", color=(0.36, 0.72, 0.29), roughness=0.82)
-courtyard = cyl(3.95, 0.18, segs=10, at=(0, 1.35, 0.14))
-  | bevel(top_rim, 0.04, segs=1)
-  | mat("isl_plaza", color=(0.85, 0.80, 0.72), roughness=0.84)
-courtyard_ring = pipe(3.98, 3.72, 0.20, segs=10, at=(0, 1.35, 0.15))
-  | mat("isl_gold", color=(0.94, 0.72, 0.24), metallic=0.55, roughness=0.36)
-steps = box(2.4, 0.55, 0.16, at=(0, -0.55, 0.16))
-  | add(box(2.1, 0.55, 0.28, at=(0, -1.02, 0.22)))
-  | mat("isl_steps", color=(0.76, 0.72, 0.64), roughness=0.85)
-`,
-
   // TIERED ARCHED SUNSTONE COLOSSEUM — Boolean-Cut Arched Gallery Wall, Engraved Rings, Columns, Banners & Braziers
   colosseum_arena: `
 smooth(34)

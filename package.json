@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "main": "dist-electron/main.cjs",
+  "author": "Kennard Xia",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kennardxia/cosmo-hacks-2026.git"
+  },
   "description": "100% Offline 3D Desktop Study Game World for Cosmo Hacks 2026 (Middle & High School Division)",
   "scripts": {
     "dev": "vite",

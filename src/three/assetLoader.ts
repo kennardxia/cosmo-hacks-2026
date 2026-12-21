@@ -22,7 +22,6 @@ export type ModelName =
   | 'crystal_shrine'
   | 'bridge_timber'
   | 'skytile_pad'
-  | 'island_hub'
   | 'td_island'
   | 'ruin_island'
   | 'colosseum_arena'
