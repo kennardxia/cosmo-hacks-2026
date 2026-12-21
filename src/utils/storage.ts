@@ -1,17 +1,22 @@
 import type {
   GameModeId,
   GameSessionResult,
+  GradeId,
   HeroSkinId,
   PlayerProgress,
   Question,
   QuestionStat,
+  SessionActivityId,
+  SubjectId,
+  ThemeMode,
+  TopicStat,
 } from '../types';
 import { normalizeGrade, normalizeYearTier } from '../config/subjects';
 import { HERO_SKIN_MAP } from '../config/skins';
 
 const STORAGE_KEY = 'studyfort_save_v4';
 const LEGACY_KEYS = ['studyfort_save_v3', 'studyfort_progress_v2', 'studyfort_progress_v1'];
-const MAX_RECENT_SESSIONS = 25;
+const MAX_RECENT_SESSIONS = 60;
 const VALID_SKINS = new Set<HeroSkinId>([
   'knight',
   'ranger',
@@ -20,6 +25,7 @@ const VALID_SKINS = new Set<HeroSkinId>([
   'paladin',
   'dragonrider',
 ]);
+const VALID_SUBJECTS = new Set<SubjectId>(['english', 'math', 'science', 'cs']);
 
 export function getLocalDateKey(now = new Date()): string {
   const y = now.getFullYear();
@@ -30,6 +36,18 @@ export function getLocalDateKey(now = new Date()): string {
 
 function getYesterdayKey(now = new Date()): string {
   return getLocalDateKey(new Date(now.getTime() - 86_400_000));
+}
+
+/**
+ * Formats a Unix ms timestamp cleanly as: "Mon, 21 Dec 2026 · 17:42"
+ */
+export function formatSessionTimestamp(ts: number): string {
+  const d = new Date(ts || Date.now());
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()} · ${hh}:${mm}`;
 }
 
 export function createDefaultProgress(): PlayerProgress {
@@ -54,13 +72,17 @@ export function createDefaultProgress(): PlayerProgress {
     equippedSkin: 'knight',
     muted: false,
     volume: 0.72,
+    theme: 'light',
     questionStats: {},
+    topicStats: {},
+    savedWeakQuestions: {},
     recentSessions: [],
     lastUpdated: Date.now(),
   };
 }
 
-function normalizeGameId(raw: string): GameModeId {
+function normalizeActivityId(raw: string): SessionActivityId {
+  if (raw === 'weak-drill') return 'weak-drill';
   if (raw === 'td-3d' || raw === 'tower-defense') return 'td-3d';
   if (raw === 'skytiles-3d' || raw === 'runner-3d' || raw === 'meteor-defender') {
     return 'skytiles-3d';
@@ -75,6 +97,16 @@ function normalizeGameId(raw: string): GameModeId {
     return 'bossraid-3d';
   }
   return 'td-3d';
+}
+
+function normalizeGameId(raw: string): GameModeId {
+  const act = normalizeActivityId(raw);
+  return act === 'weak-drill' ? 'bossraid-3d' : act;
+}
+
+function normalizeSubject(raw: unknown): SubjectId {
+  const s = String(raw ?? 'math') as SubjectId;
+  return VALID_SUBJECTS.has(s) ? s : 'math';
 }
 
 export function sanitizeProgress(rawObj: unknown): PlayerProgress {
@@ -95,7 +127,41 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
       streak: Math.max(0, Number(v.streak) || 0),
       lastSeen: Number(v.lastSeen) || 0,
       isWeakSpot: Boolean(v.isWeakSpot),
+      addedAt: v.addedAt ? Number(v.addedAt) : undefined,
+      subject: v.subject ? normalizeSubject(v.subject) : undefined,
+      grade: v.grade ? normalizeGrade(v.grade) : undefined,
+      topic: typeof v.topic === 'string' ? v.topic : undefined,
     };
+  }
+
+  const rawTopics =
+    p.topicStats && typeof p.topicStats === 'object'
+      ? (p.topicStats as Record<string, TopicStat>)
+      : {};
+  const topicStats: Record<string, TopicStat> = {};
+  for (const [k, v] of Object.entries(rawTopics)) {
+    if (!v || typeof v !== 'object') continue;
+    topicStats[k] = {
+      key: k,
+      subject: normalizeSubject(v.subject),
+      grade: normalizeGrade(v.grade),
+      topic: String(v.topic ?? k),
+      correct: Math.max(0, Number(v.correct) || 0),
+      wrong: Math.max(0, Number(v.wrong) || 0),
+      lastSeen: Number(v.lastSeen) || Date.now(),
+    };
+  }
+
+  const rawSavedWeak =
+    p.savedWeakQuestions && typeof p.savedWeakQuestions === 'object'
+      ? (p.savedWeakQuestions as Record<string, Question>)
+      : {};
+  const savedWeakQuestions: Record<string, Question> = {};
+  for (const [k, q] of Object.entries(rawSavedWeak)) {
+    if (!q || typeof q !== 'object' || !Array.isArray(q.options) || q.options.length !== 4) continue;
+    if (questionStats[k]?.isWeakSpot) {
+      savedWeakQuestions[k] = q;
+    }
   }
 
   const rawSessions = Array.isArray(p.recentSessions) ? p.recentSessions : [];
@@ -104,13 +170,14 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
     .slice(0, MAX_RECENT_SESSIONS)
     .map((s) => {
       const rec = s as Record<string, unknown>;
+      const yearTier = normalizeYearTier(String(rec.yearTier ?? rec.grade ?? 'y10-11'));
+      const grade: GradeId = rec.grade ? normalizeGrade(rec.grade) : normalizeGrade(yearTier);
       return {
         id: String(rec.id ?? `s_${Date.now()}`),
-        game: normalizeGameId(String(rec.game ?? 'td-3d')),
-        subject: ['english', 'math', 'science', 'cs'].includes(String(rec.subject))
-          ? (rec.subject as GameSessionResult['subject'])
-          : 'math',
-        yearTier: normalizeYearTier(String(rec.yearTier ?? rec.grade ?? 'y10-11')),
+        game: normalizeActivityId(String(rec.game ?? 'td-3d')),
+        subject: normalizeSubject(rec.subject),
+        yearTier,
+        grade,
         deckTitle: String(rec.deckTitle ?? 'Cambridge Session'),
         weakSpotOnly: Boolean(rec.weakSpotOnly),
         victory: Boolean(rec.victory),
@@ -146,6 +213,7 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
   const unlockedSkins = Array.from(unlockedSet);
   const rawEquipped = String(p.equippedSkin ?? 'knight') as HeroSkinId;
   const equippedSkin = unlockedSet.has(rawEquipped) ? rawEquipped : 'knight';
+  const theme: ThemeMode = p.theme === 'dark' ? 'dark' : 'light';
 
   return {
     version: 4,
@@ -180,23 +248,18 @@ export function sanitizeProgress(rawObj: unknown): PlayerProgress {
       typeof p.volume === 'number' && Number.isFinite(p.volume)
         ? Math.max(0, Math.min(1, p.volume))
         : 0.72,
+    theme,
     lastPlayed:
       p.lastPlayed && typeof p.lastPlayed === 'object'
         ? {
-            subject: ['english', 'math', 'science', 'cs'].includes(
-              String((p.lastPlayed as Record<string, unknown>).subject)
-            )
-              ? ((p.lastPlayed as Record<string, unknown>).subject as PlayerProgress['lastPlayed'] extends infer T
-                  ? T extends { subject: infer S }
-                    ? S
-                    : never
-                  : never)
-              : 'math',
+            subject: normalizeSubject((p.lastPlayed as Record<string, unknown>).subject),
             grade: normalizeGrade((p.lastPlayed as Record<string, unknown>).grade),
             game: normalizeGameId(String((p.lastPlayed as Record<string, unknown>).game ?? 'td-3d')),
           }
         : undefined,
     questionStats,
+    topicStats,
+    savedWeakQuestions,
     recentSessions,
     lastUpdated: Number(p.lastUpdated) || Date.now(),
   };
@@ -233,7 +296,6 @@ export function saveProgress(progress: PlayerProgress): boolean {
   } catch {
     ok = false;
   }
-  // Mirror atomically to native Electron userData/studyfort-save.json when running as desktop app
   if (window.studyfortDesktop) {
     void window.studyfortDesktop.writeSave(serialized);
     ok = true;
@@ -241,10 +303,6 @@ export function saveProgress(progress: PlayerProgress): boolean {
   return ok;
 }
 
-/**
- * Hydrates progress from native Electron `userData/studyfort-save.json` on app launch.
- * Seamlessly migrates any localStorage `studyfort_save_v4` data if the desktop file does not yet exist.
- */
 export async function hydrateDesktopProgress(
   fallback: PlayerProgress
 ): Promise<{ progress: PlayerProgress; savePath?: string }> {
@@ -255,7 +313,6 @@ export async function hydrateDesktopProgress(
     const res = await window.studyfortDesktop.loadSave();
     if (res.ok && res.data) {
       const parsed = sanitizeProgress(JSON.parse(res.data));
-      // Pick the richer/newer state if localStorage already has newer activity
       const chosen =
         fallback.totalAnswered > parsed.totalAnswered && fallback.lastUpdated > parsed.lastUpdated
           ? fallback
@@ -263,7 +320,6 @@ export async function hydrateDesktopProgress(
       saveProgress(chosen);
       return { progress: chosen, savePath: res.path };
     }
-    // First desktop launch: migrate localStorage state directly into userData/studyfort-save.json
     saveProgress(fallback);
     return { progress: fallback, savePath: res.path };
   } catch {
@@ -339,12 +395,19 @@ function bumpDailyStreak(progress: PlayerProgress): { dailyStreak: number; lastA
   return { dailyStreak: 1, lastActiveDate: today };
 }
 
+/**
+ * Records any curated OR procedural answer:
+ * - Updates per-topic accuracy (`topicStats`) for the Weakness Checker breakdown.
+ * - Flags EVERY missed question (curated OR procedural!) as an active Weak Spot (`streak = 0`).
+ * - Clears a Weak Spot strictly after 2 CONSECUTIVE correct answers (`streak >= 2`).
+ */
 export function recordAnswer(
   progress: PlayerProgress,
   questionId: string,
   isCorrect: boolean,
   currentSessionStreak: number,
-  isProcedural = false
+  isProcedural = false,
+  questionObj?: Question
 ): {
   next: PlayerProgress;
   newlyMastered: boolean;
@@ -352,11 +415,40 @@ export function recordAnswer(
   xpGain: number;
   coinsGain: number;
 } {
+  const now = Date.now();
   const { dailyStreak, lastActiveDate } = bumpDailyStreak(progress);
   const xpGain = isCorrect ? 15 + Math.min(currentSessionStreak, 5) * 3 : 3;
   const coinsGain = isCorrect ? 10 + Math.min(currentSessionStreak, 5) * 2 : 2;
 
-  if (isProcedural) {
+  // 1. Update per-topic accuracy tracker
+  let nextTopicStats = progress.topicStats;
+  if (questionObj) {
+    const g: GradeId = questionObj.grade ?? normalizeGrade(questionObj.yearTier);
+    const cleanTopic = questionObj.topic.replace(/\s*·\s*.*$/, '').trim() || questionObj.topic;
+    const tKey = `${questionObj.subject}|${g}|${cleanTopic}`;
+    const prevT = progress.topicStats[tKey] ?? {
+      key: tKey,
+      subject: questionObj.subject,
+      grade: g,
+      topic: cleanTopic,
+      correct: 0,
+      wrong: 0,
+      lastSeen: now,
+    };
+    nextTopicStats = {
+      ...progress.topicStats,
+      [tKey]: {
+        ...prevT,
+        correct: prevT.correct + (isCorrect ? 1 : 0),
+        wrong: prevT.wrong + (isCorrect ? 0 : 1),
+        lastSeen: now,
+      },
+    };
+  }
+
+  // 2. If procedural AND answered correctly AND not already tracked as weak -> just log totals & topicStats
+  const existingStat = progress.questionStats[questionId];
+  if (isProcedural && isCorrect && !existingStat?.isWeakSpot) {
     return {
       next: {
         ...progress,
@@ -365,9 +457,10 @@ export function recordAnswer(
         dailyStreak,
         lastActiveDate,
         totalAnswered: progress.totalAnswered + 1,
-        totalCorrect: progress.totalCorrect + (isCorrect ? 1 : 0),
+        totalCorrect: progress.totalCorrect + 1,
         bestStreak: Math.max(progress.bestStreak, currentSessionStreak),
-        lastUpdated: Date.now(),
+        topicStats: nextTopicStats,
+        lastUpdated: now,
       },
       newlyMastered: false,
       becameWeakSpot: false,
@@ -376,7 +469,8 @@ export function recordAnswer(
     };
   }
 
-  const prevStat: QuestionStat = progress.questionStats[questionId] ?? {
+  // 3. Curated questions OR any weak-spot / missed procedural question
+  const prevStat: QuestionStat = existingStat ?? {
     correct: 0,
     wrong: 0,
     streak: 0,
@@ -394,9 +488,22 @@ export function recordAnswer(
     correct: prevStat.correct + (isCorrect ? 1 : 0),
     wrong: prevStat.wrong + (isCorrect ? 0 : 1),
     streak: nextStreak,
-    lastSeen: Date.now(),
+    lastSeen: now,
     isWeakSpot: isNowWeak,
+    addedAt: isNowWeak ? prevStat.addedAt ?? now : undefined,
+    subject: questionObj?.subject ?? prevStat.subject,
+    grade: questionObj
+      ? questionObj.grade ?? normalizeGrade(questionObj.yearTier)
+      : prevStat.grade,
+    topic: questionObj?.topic ?? prevStat.topic,
   };
+
+  const nextSavedWeak = { ...progress.savedWeakQuestions };
+  if (isNowWeak && questionObj && isProcedural) {
+    nextSavedWeak[questionId] = questionObj;
+  } else if (!isNowWeak && nextSavedWeak[questionId]) {
+    delete nextSavedWeak[questionId];
+  }
 
   return {
     next: {
@@ -409,7 +516,9 @@ export function recordAnswer(
       totalCorrect: progress.totalCorrect + (isCorrect ? 1 : 0),
       bestStreak: Math.max(progress.bestStreak, currentSessionStreak),
       questionStats: { ...progress.questionStats, [questionId]: nextStat },
-      lastUpdated: Date.now(),
+      topicStats: nextTopicStats,
+      savedWeakQuestions: nextSavedWeak,
+      lastUpdated: now,
     },
     newlyMastered,
     becameWeakSpot,
@@ -432,14 +541,16 @@ export function recordSession(
       ? Array.from(new Set([...progress.bossRaidDefeated, session.bossName]))
       : progress.bossRaidDefeated;
 
+  const isGameRun = session.game !== 'weak-drill';
+
   return {
     ...progress,
     xp: progress.xp + session.xpEarned,
     coins: progress.coins + session.coinsEarned,
     dailyStreak,
     lastActiveDate,
-    gamesPlayed: progress.gamesPlayed + 1,
-    gamesWon: progress.gamesWon + (session.victory ? 1 : 0),
+    gamesPlayed: progress.gamesPlayed + (isGameRun ? 1 : 0),
+    gamesWon: progress.gamesWon + (isGameRun && session.victory ? 1 : 0),
     tdBestWave:
       session.game === 'td-3d'
         ? Math.max(progress.tdBestWave, session.wavesCleared ?? 0)
@@ -459,11 +570,14 @@ export function recordSession(
         : progress.bossRaidBestScore,
     bossRaidDefeated,
     recentSessions: [session, ...progress.recentSessions].slice(0, MAX_RECENT_SESSIONS),
-    lastPlayed: {
-      subject: session.subject,
-      grade: session.grade ?? normalizeGrade(session.yearTier),
-      game: session.game,
-    },
+    lastPlayed:
+      session.game !== 'weak-drill'
+        ? {
+            subject: session.subject,
+            grade: session.grade ?? normalizeGrade(session.yearTier),
+            game: session.game,
+          }
+        : progress.lastPlayed,
     lastUpdated: Date.now(),
   };
 }
@@ -507,11 +621,86 @@ export function isQuestionMastered(stat: QuestionStat | undefined): boolean {
   return !stat.isWeakSpot && stat.streak >= 1 && stat.correct >= 1;
 }
 
+/**
+ * Returns ALL active Weak-Spot questions (both curated AND saved procedural misses),
+ * sorted most recently missed first!
+ */
 export function getWeakSpotQuestions(
   allQuestions: Question[],
   progress: PlayerProgress
 ): Question[] {
-  return allQuestions.filter((q) => progress.questionStats[q.id]?.isWeakSpot);
+  const map = new Map<string, Question>();
+  for (const q of allQuestions) {
+    if (progress.questionStats[q.id]?.isWeakSpot) {
+      map.set(q.id, q);
+    }
+  }
+  for (const [id, q] of Object.entries(progress.savedWeakQuestions ?? {})) {
+    if (progress.questionStats[id]?.isWeakSpot && !map.has(id)) {
+      map.set(id, q);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    const ta = progress.questionStats[a.id]?.addedAt ?? progress.questionStats[a.id]?.lastSeen ?? 0;
+    const tb = progress.questionStats[b.id]?.addedAt ?? progress.questionStats[b.id]?.lastSeen ?? 0;
+    return tb - ta;
+  });
+}
+
+/**
+ * Computes topics ranked from LOWEST accuracy to highest for the Weakness Checker breakdown.
+ */
+export function getWeakestTopics(
+  progress: PlayerProgress,
+  allQuestions: Question[]
+): { key: string; subject: SubjectId; grade: GradeId; topic: string; accuracy: number; attempts: number; wrong: number }[] {
+  const agg = new Map<
+    string,
+    { subject: SubjectId; grade: GradeId; topic: string; correct: number; wrong: number }
+  >();
+
+  // 1. Primary source: live topicStats (tracks both curated + procedural)
+  for (const [key, t] of Object.entries(progress.topicStats ?? {})) {
+    if (t.correct + t.wrong === 0) continue;
+    agg.set(key, {
+      subject: t.subject,
+      grade: t.grade,
+      topic: t.topic,
+      correct: t.correct,
+      wrong: t.wrong,
+    });
+  }
+
+  // 2. Fallback hydration for older saves that had questionStats before topicStats existed
+  if (agg.size === 0) {
+    for (const q of allQuestions) {
+      const st = progress.questionStats[q.id];
+      if (!st || st.correct + st.wrong === 0) continue;
+      const g: GradeId = q.grade ?? normalizeGrade(q.yearTier);
+      const cleanTopic = q.topic.replace(/\s*·\s*.*$/, '').trim() || q.topic;
+      const key = `${q.subject}|${g}|${cleanTopic}`;
+      const cur = agg.get(key) ?? { subject: q.subject, grade: g, topic: cleanTopic, correct: 0, wrong: 0 };
+      cur.correct += st.correct;
+      cur.wrong += st.wrong;
+      agg.set(key, cur);
+    }
+  }
+
+  return Array.from(agg.entries())
+    .map(([key, v]) => {
+      const attempts = v.correct + v.wrong;
+      return {
+        key,
+        subject: v.subject,
+        grade: v.grade,
+        topic: v.topic,
+        accuracy: attempts > 0 ? Math.round((v.correct / attempts) * 100) : 0,
+        attempts,
+        wrong: v.wrong,
+      };
+    })
+    .filter((item) => item.wrong > 0 || item.accuracy < 90)
+    .sort((a, b) => a.accuracy - b.accuracy || b.wrong - a.wrong);
 }
 
 export function getPoolStats(questions: Question[], progress: PlayerProgress) {

@@ -1,28 +1,31 @@
 import { useRef, useState } from 'react';
 import {
-  AlertTriangle,
   Award,
+  BookOpen,
   Castle,
   CheckCircle2,
-  Coins,
+  Clock,
   Download,
   Flame,
   Grid2x2,
   RotateCcw,
   Save,
   Swords,
-  Trophy,
+  Target,
   Upload,
 } from 'lucide-react';
-import type { GameModeId, PlayerProgress } from '../types';
-import { GRADES, SUBJECTS, computeRank } from '../config/subjects';
+import type { GameModeId, GameSessionResult, PlayerProgress, Question, SessionActivityId, SubjectId } from '../types';
+import { GRADE_MAP, GRADES, SUBJECT_MAP, SUBJECTS, computeRank, normalizeGrade } from '../config/subjects';
 import { BUILT_IN_QUESTIONS, getBuiltInPoolForGrade } from '../data';
 import {
   exportProgressBackup,
+  formatSessionTimestamp,
   getPoolStats,
   getWeakSpotQuestions,
+  getWeakestTopics,
   parseProgressBackup,
 } from '../utils/storage';
+import { WeaknessDrillModal } from './WeaknessDrillModal';
 
 interface ProgressViewProps {
   progress: PlayerProgress;
@@ -30,13 +33,32 @@ interface ProgressViewProps {
   onImportProgress: (next: PlayerProgress) => void;
   onResetProgress: () => void;
   onPracticeWeakSpots: (mode: GameModeId) => void;
+  onAnswerRecorded: (
+    questionId: string,
+    isCorrect: boolean,
+    sessionStreak: number,
+    isProcedural?: boolean,
+    questionObj?: Question
+  ) => { newlyMastered: boolean };
+  onLogDrillSession: (result: GameSessionResult) => void;
 }
 
-const GAME_LABELS: Record<GameModeId, string> = {
+const ACTIVITY_LABELS: Record<SessionActivityId, string> = {
   'td-3d': 'Tower Defense',
   'skytiles-3d': 'Tile Drop',
   'bossraid-3d': 'Boss Battle',
+  'weak-drill': 'Weakness Drill',
 };
+
+function getSessionRating(correct: number, answered: number, victory: boolean): {
+  label: string;
+  cls: string;
+} {
+  const pct = answered > 0 ? Math.round((correct / answered) * 100) : victory ? 100 : 0;
+  if (pct >= 85) return { label: 'Mastered', cls: 'bg-emerald-500 text-white' };
+  if (pct >= 70) return { label: 'Passed', cls: 'bg-teal-500 text-white' };
+  return { label: 'Needs Work', cls: 'bg-amber-500 text-white' };
+}
 
 export function ProgressView({
   progress,
@@ -44,18 +66,32 @@ export function ProgressView({
   onImportProgress,
   onResetProgress,
   onPracticeWeakSpots,
+  onAnswerRecorded,
+  onLogDrillSession,
 }: ProgressViewProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<'all' | SubjectId>('all');
+  const [showDrillModal, setShowDrillModal] = useState(false);
 
   const rank = computeRank(progress.xp);
   const overallStats = getPoolStats(BUILT_IN_QUESTIONS, progress);
   const weakSpots = getWeakSpotQuestions(BUILT_IN_QUESTIONS, progress);
+  const weakestTopics = getWeakestTopics(progress, BUILT_IN_QUESTIONS).slice(0, 5);
   const overallAccuracy =
     progress.totalAnswered > 0
       ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100)
       : 0;
+
+  const filteredSessions =
+    historyFilter === 'all'
+      ? progress.recentSessions
+      : progress.recentSessions.filter((s) => s.subject === historyFilter);
+
+  // 7-day activity count
+  const weekCutoff = Date.now() - 7 * 86_400_000;
+  const weekSessions = progress.recentSessions.filter((s) => s.timestamp >= weekCutoff).length;
 
   const handleExport = async () => {
     const res = await exportProgressBackup(progress);
@@ -99,17 +135,20 @@ export function ProgressView({
   };
 
   return (
-    <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[#F5F7FA] px-5 py-6">
-      <div className="mx-auto max-w-6xl space-y-6 pb-8">
-        {/* Header + Native Save Backup Toolbar */}
+    <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[var(--sf-bg)] px-5 py-6">
+      <div className="mx-auto max-w-6xl space-y-5 pb-8">
+        {/* Header + Export / Restore / Reset Toolbar (Matches Reference Image 4!) */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">
-              Cambridge Progress &amp; Mastery
+            <h1 className="font-display text-2xl font-bold text-[var(--sf-text)] sm:text-3xl">
+              Progress &amp; Weakness Checker
             </h1>
-            <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-              <Save className="h-3.5 w-3.5" />
-              {desktopSavePath ? `Auto-saved to ${desktopSavePath}` : 'Auto-saved offline'}
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--sf-muted)]">
+              <span>Track your Cambridge study milestones and eliminate weak spots.</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                <Save className="h-3.5 w-3.5" />
+                {desktopSavePath ? `Saved to ${desktopSavePath}` : 'Auto-saved offline'}
+              </span>
             </div>
           </div>
 
@@ -117,17 +156,17 @@ export function ProgressView({
             <button
               type="button"
               onClick={() => void handleExport()}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 border-b-4 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3.5 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 text-emerald-600" />
-              Export Save
+              <Download className="h-3.5 w-3.5 text-emerald-500" />
+              Export Save (.json)
             </button>
             <button
               type="button"
               onClick={() => void handleImportClick()}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 border-b-4 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3.5 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5 text-blue-600" />
+              <Upload className="h-3.5 w-3.5 text-blue-500" />
               Restore Save
             </button>
             <input
@@ -141,14 +180,14 @@ export function ProgressView({
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs">
-                <span className="font-bold text-rose-800">Reset all?</span>
+              <div className="flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs">
+                <span className="font-bold text-rose-600 dark:text-rose-300">Reset all?</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -163,7 +202,7 @@ export function ProgressView({
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="rounded-lg bg-white px-2 py-0.5 font-bold text-slate-700 cursor-pointer"
+                  className="rounded-lg bg-[var(--sf-surface)] px-2 py-0.5 font-bold text-[var(--sf-text)] cursor-pointer"
                 >
                   No
                 </button>
@@ -176,109 +215,376 @@ export function ProgressView({
           <div
             className={`rounded-2xl border px-4 py-2.5 text-xs font-bold ${
               statusMsg.ok
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-rose-200 bg-rose-50 text-rose-800'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
             }`}
           >
             {statusMsg.text}
           </div>
         )}
 
-        {/* Top KPI Row */}
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="studio-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-              <span>Scholar Rank</span>
-              <Award className="h-4 w-4 text-blue-600" />
+        {/* Main 2-Column Layout Matching Reference Image 4 (Left: KPIs + Study History | Right: Weakness Checker!) */}
+        <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr] lg:items-start">
+          {/* LEFT COLUMN: 4 KPI Cards + Filterable Timestamped Study History */}
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="studio-card rounded-2xl p-4">
+                <Award className="h-5 w-5 text-amber-500" />
+                <div className="mt-2 font-display text-lg font-bold text-[var(--sf-text)]">
+                  Scholar Lv. {rank.level}
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--sf-muted)]">
+                  {progress.xp.toLocaleString()} XP · {rank.title}
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sf-surface-2)]">
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{ width: `${Math.max(8, rank.pct)}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="studio-card rounded-2xl p-4">
+                <Flame className="h-5 w-5 fill-orange-500 text-orange-500" />
+                <div className="mt-2 font-display text-lg font-bold tabular-nums text-[var(--sf-text)]">
+                  {Math.max(1, progress.dailyStreak)}-Day Streak
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold text-[var(--sf-muted)]">
+                  Target: 7 Days · {weekSessions} runs/wk
+                </div>
+              </div>
+
+              <div className="studio-card rounded-2xl p-4">
+                <Target className="h-5 w-5 text-rose-500" />
+                <div className="mt-2 font-display text-lg font-bold tabular-nums text-[var(--sf-text)]">
+                  {overallAccuracy}% Accuracy
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold text-[var(--sf-muted)]">
+                  Cambridge Benchmark: 75%
+                </div>
+              </div>
+
+              <div className="studio-card rounded-2xl p-4">
+                <BookOpen className="h-5 w-5 text-emerald-500" />
+                <div className="mt-2 font-display text-lg font-bold tabular-nums text-[var(--sf-text)]">
+                  {progress.totalAnswered} Answered
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold text-[var(--sf-muted)]">
+                  {overallStats.mastered}/{overallStats.total} curated
+                </div>
+              </div>
             </div>
-            <div className="mt-1 font-display text-xl font-bold text-slate-900">
-              Lv.{rank.level} · {rank.title}
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.max(8, rank.pct)}%` }} />
-            </div>
+
+            {/* Study History Card (Exact Timestamped Log + Subject Filters!) */}
+            <section className="studio-card rounded-3xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[var(--sf-text)]">
+                  <Clock className="h-4.5 w-4.5 text-blue-500" />
+                  Study History
+                </h2>
+                <span className="text-xs font-bold tabular-nums text-[var(--sf-muted)]">
+                  {filteredSessions.length} Session{filteredSessions.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {/* Subject Filter Pills */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHistoryFilter('all')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    historyFilter === 'all'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-[var(--sf-surface-2)] text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
+                  }`}
+                >
+                  All Sessions
+                </button>
+                {SUBJECTS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setHistoryFilter(s.id)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      historyFilter === s.id
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-[var(--sf-surface-2)] text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
+                    }`}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+
+              {filteredSessions.length === 0 ? (
+                <div className="mt-4 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-5 text-center text-xs text-[var(--sf-muted)]">
+                  No sessions recorded yet for this filter — play Tower Defense, Tile Drop, Boss
+                  Battle, or Weakness Drill to populate your timestamped timeline!
+                </div>
+              ) : (
+                <div className="mt-4 max-h-[320px] overflow-x-auto overflow-y-auto">
+                  <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--sf-border)] text-[11px] font-bold text-[var(--sf-muted)]">
+                        <th className="py-2 pr-3">Time</th>
+                        <th className="px-2 py-2">Grade &amp; Subject</th>
+                        <th className="px-2 py-2">Game Mode</th>
+                        <th className="px-2 py-2">Score</th>
+                        <th className="py-2 pl-2 text-right">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredSessions.map((run) => {
+                        const subj = SUBJECT_MAP[run.subject];
+                        const gId = run.grade ?? normalizeGrade(run.yearTier);
+                        const gLabel = GRADE_MAP[gId].label;
+                        const pct =
+                          run.answered > 0
+                            ? Math.round((run.correct / run.answered) * 100)
+                            : run.victory
+                              ? 100
+                              : 0;
+                        const rating = getSessionRating(run.correct, run.answered, run.victory);
+                        return (
+                          <tr
+                            key={run.id}
+                            className="border-b border-[var(--sf-border)]/60 last:border-0"
+                          >
+                            <td className="py-2.5 pr-3 font-medium tabular-nums text-[var(--sf-text)]">
+                              {formatSessionTimestamp(run.timestamp)}
+                            </td>
+                            <td className="px-2 py-2.5 font-bold text-[var(--sf-text)]">
+                              {gLabel} {subj.shortName}
+                            </td>
+                            <td className="px-2 py-2.5 font-semibold text-[var(--sf-muted)]">
+                              {ACTIVITY_LABELS[run.game]}
+                            </td>
+                            <td className="px-2 py-2.5 font-bold tabular-nums text-[var(--sf-text)]">
+                              {run.answered > 0
+                                ? `${pct}% (${run.correct}/${run.answered})`
+                                : `${run.score} pts`}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right">
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${rating.cls}`}
+                              >
+                                {rating.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           </div>
 
-          <div className="studio-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-              <span>Accuracy</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
-              {overallAccuracy}%
-            </div>
-            <div className="mt-0.5 text-xs text-slate-500">
-              {progress.totalCorrect}/{progress.totalAnswered} right · Best {progress.bestStreak}×
-            </div>
-          </div>
+          {/* RIGHT COLUMN: Highlighted Orange-Bordered Weakness Checker Panel (Reference Image 4!) */}
+          <aside className="studio-card rounded-3xl border-2 border-orange-400/70 p-5 shadow-md">
+            <h2 className="font-display text-xl font-bold text-[var(--sf-text)]">
+              Weakness Checker
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--sf-muted)]">
+              Identify and conquer your weak Cambridge topics
+            </p>
 
-          <div className="studio-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-              <span>Study Coins</span>
-              <Coins className="h-4 w-4 text-amber-500" />
+            {/* Weakest Topics Accuracy Breakdown */}
+            <div className="mt-4">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-[var(--sf-muted)]">
+                Weakest Topics
+              </div>
+              {weakestTopics.length === 0 ? (
+                <div className="mt-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="mr-1.5 inline h-4 w-4" />
+                  No weak topics detected yet! Missed answers automatically rank here by lowest
+                  accuracy.
+                </div>
+              ) : (
+                <div className="mt-2.5 space-y-3">
+                  {weakestTopics.map((t) => {
+                    const subj = SUBJECT_MAP[t.subject];
+                    const barColor =
+                      t.accuracy < 60
+                        ? 'bg-rose-500'
+                        : t.accuracy < 80
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500';
+                    const txtColor =
+                      t.accuracy < 60
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : t.accuracy < 80
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-600 dark:text-emerald-400';
+                    return (
+                      <div key={t.key}>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-bold text-[var(--sf-text)]">
+                            {t.topic}{' '}
+                            <span className="font-semibold text-[var(--sf-muted)]">
+                              (Year {t.grade} {subj.shortName})
+                            </span>
+                          </span>
+                          <span className={`font-extrabold tabular-nums ${txtColor}`}>
+                            {t.accuracy}%
+                          </span>
+                        </div>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--sf-surface-2)]">
+                          <div
+                            className={`h-full rounded-full ${barColor}`}
+                            style={{ width: `${Math.max(8, t.accuracy)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <div className="mt-1 font-display text-2xl font-bold tabular-nums text-amber-700">
-              {progress.coins}
-            </div>
-            <div className="mt-0.5 text-xs text-slate-500">
-              {progress.unlockedSkins.length}/6 Skins unlocked
-            </div>
-          </div>
 
-          <div className="studio-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-              <span>Curated Bank</span>
-              <Trophy className="h-4 w-4 text-amber-500" />
+            {/* Active Weak-Spot Queue with Live 0/2 -> 1/2 Streak Cards */}
+            <div className="mt-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[var(--sf-text)]">
+                  Weak-Spot Queue ({weakSpots.length} Question{weakSpots.length === 1 ? '' : 's'})
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[var(--sf-muted)]">
+                Clear each by answering correctly 2 times in a row.
+              </p>
+
+              {weakSpots.length === 0 ? (
+                <div className="mt-2.5 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-xs text-[var(--sf-muted)]">
+                  Queue is empty — every wrong answer from any 3D game appears right here so you can
+                  master it!
+                </div>
+              ) : (
+                <div className="mt-2.5 grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                  {weakSpots.slice(0, 8).map((q, idx) => {
+                    const st = progress.questionStats[q.id];
+                    const streak = Math.min(2, st?.streak ?? 0);
+                    return (
+                      <div
+                        key={q.id}
+                        className="rounded-xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-1.5">
+                          <span className="line-clamp-2 font-bold leading-snug text-[var(--sf-text)]">
+                            Q{idx + 1}: {q.question}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              streak >= 1
+                                ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300'
+                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                            }`}
+                          >
+                            {streak}/2 Streak
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sf-border)]">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              streak >= 1 ? 'bg-amber-500' : 'bg-rose-500'
+                            }`}
+                            style={{ width: `${streak === 0 ? 12 : 55}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <div className="mt-1 font-display text-2xl font-bold tabular-nums text-slate-900">
-              {overallStats.mastered}/{overallStats.total}
+
+            {/* Big Tactile Orange Practice Weaknesses CTA (Reference Image 4!) */}
+            <div className="mt-5 space-y-2">
+              <button
+                type="button"
+                disabled={weakSpots.length === 0}
+                onClick={() => setShowDrillModal(true)}
+                className={`btn-tactile w-full rounded-2xl px-4 py-3 text-center transition ${
+                  weakSpots.length > 0
+                    ? 'btn-primary-orange cursor-pointer'
+                    : 'border-2 border-[var(--sf-border)] bg-[var(--sf-surface-2)] text-[var(--sf-muted)] opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1.5 font-display text-sm font-bold">
+                  <Target className="h-4 w-4" />
+                  Practice Weaknesses Now
+                </div>
+                <div className="mt-0.5 text-[11px] font-semibold opacity-90">
+                  {weakSpots.length > 0
+                    ? `Clear ${weakSpots.length} question${weakSpots.length === 1 ? '' : 's'} in queue · +50 Study Coins`
+                    : 'No weak spots queued yet'}
+                </div>
+              </button>
+
+              {weakSpots.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onPracticeWeakSpots('skytiles-3d')}
+                    className="btn-tactile rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] py-1.5 text-[11px] font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
+                  >
+                    Play in Tile Drop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onPracticeWeakSpots('bossraid-3d')}
+                    className="btn-tactile rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] py-1.5 text-[11px] font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
+                  >
+                    Play in Boss Battle
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="mt-0.5 text-xs text-slate-500">
-              {progress.gamesWon}/{progress.gamesPlayed} 3D wins
-            </div>
-          </div>
+          </aside>
         </div>
 
-        {/* 3 Game High-Score Cards */}
+        {/* 3 Game High-Score Summary Cards */}
         <div className="grid gap-3.5 sm:grid-cols-3">
           <div className="studio-card flex items-center gap-3.5 rounded-2xl p-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <Castle className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-500">Tower Defense</div>
-              <div className="font-display text-lg font-bold text-slate-900">
+              <div className="text-xs font-bold text-[var(--sf-muted)]">Tower Defense</div>
+              <div className="font-display text-lg font-bold text-[var(--sf-text)]">
                 Wave {progress.tdBestWave}/10
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-[var(--sf-muted)]">
                 {progress.tdMapsCleared.length}/3 Biomes cleared
               </div>
             </div>
           </div>
 
           <div className="studio-card flex items-center gap-3.5 rounded-2xl p-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
               <Grid2x2 className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-500">Tile Drop</div>
-              <div className="font-display text-lg font-bold text-slate-900">
+              <div className="text-xs font-bold text-[var(--sf-muted)]">Tile Drop</div>
+              <div className="font-display text-lg font-bold text-[var(--sf-text)]">
                 {progress.skyTilesBestScore.toLocaleString()} pts
               </div>
-              <div className="text-[11px] text-slate-500">{progress.skyTilesWins} Crown Wins</div>
+              <div className="text-[11px] text-[var(--sf-muted)]">
+                {progress.skyTilesWins} Crown Wins
+              </div>
             </div>
           </div>
 
           <div className="studio-card flex items-center gap-3.5 rounded-2xl p-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
               <Swords className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-slate-500">Boss Battle</div>
-              <div className="font-display text-lg font-bold text-slate-900">
+              <div className="text-xs font-bold text-[var(--sf-muted)]">Boss Battle</div>
+              <div className="font-display text-lg font-bold text-[var(--sf-text)]">
                 {progress.bossRaidBestScore.toLocaleString()} pts
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-[var(--sf-muted)]">
                 {progress.bossRaidDefeated.length}/4 Subject Bosses defeated
               </div>
             </div>
@@ -287,12 +593,12 @@ export function ProgressView({
 
         {/* 7-Grade × 4-Subject Cambridge Mastery Matrix */}
         <section className="studio-card overflow-x-auto rounded-3xl p-5">
-          <h2 className="mb-3 font-display text-lg font-bold text-slate-900">
-            Cambridge Grade-by-Grade Mastery (Years 7–13)
+          <h2 className="mb-3 font-display text-lg font-bold text-[var(--sf-text)]">
+            Cambridge Grade-by-Grade Mastery (Years 7–13 · {overallStats.total} Curated)
           </h2>
           <table className="w-full min-w-[680px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-[var(--sf-border)] text-[var(--sf-muted)]">
                 <th className="py-2 pr-3 font-bold">Subject</th>
                 {GRADES.map((g) => (
                   <th key={g.id} className="px-2 py-2 font-bold">
@@ -303,8 +609,8 @@ export function ProgressView({
             </thead>
             <tbody>
               {SUBJECTS.map((s) => (
-                <tr key={s.id} className="border-b border-slate-100 last:border-0">
-                  <td className="py-3 pr-3 font-display text-sm font-bold text-slate-900">
+                <tr key={s.id} className="border-b border-[var(--sf-border)]/50 last:border-0">
+                  <td className="py-3 pr-3 font-display text-sm font-bold text-[var(--sf-text)]">
                     {s.name}
                   </td>
                   {GRADES.map((g) => {
@@ -312,10 +618,10 @@ export function ProgressView({
                     const pct = st.total > 0 ? Math.round((st.mastered / st.total) * 100) : 0;
                     return (
                       <td key={g.id} className="px-2 py-3">
-                        <div className="tabular-nums text-[11px] font-bold text-slate-700">
+                        <div className="tabular-nums text-[11px] font-bold text-[var(--sf-text)]">
                           {st.mastered}/{st.total}
                         </div>
-                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--sf-surface-2)]">
                           <div
                             className={`h-full rounded-full ${s.barClass}`}
                             style={{ width: `${pct}%` }}
@@ -329,97 +635,16 @@ export function ProgressView({
             </tbody>
           </table>
         </section>
-
-        {/* Weak-Spot Queue & Recent Runs */}
-        <div className="grid gap-5 lg:grid-cols-2">
-          <section className="studio-card rounded-3xl p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
-                <AlertTriangle className="h-5 w-5 text-rose-500" />
-                Weak-Spot Queue ({weakSpots.length})
-              </h2>
-              {weakSpots.length > 0 && (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onPracticeWeakSpots('skytiles-3d')}
-                    className="btn-tactile btn-primary-blue rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer"
-                  >
-                    Tile Drop Drill
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onPracticeWeakSpots('bossraid-3d')}
-                    className="btn-tactile btn-primary-rose rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer"
-                  >
-                    Boss Rematch
-                  </button>
-                </div>
-              )}
-            </div>
-            {weakSpots.length === 0 ? (
-              <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-800">
-                No active Weak Spots! Missed questions appear here and clear once answered right 2×
-                in a row.
-              </p>
-            ) : (
-              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                {weakSpots.map((q) => (
-                  <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                      {q.topic}
-                    </span>
-                    <div className="mt-1 font-semibold text-slate-900">{q.question}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="studio-card rounded-3xl p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-slate-900">
-              <Flame className="h-5 w-5 text-orange-500" />
-              Recent Runs ({progress.recentSessions.length})
-            </h2>
-            {progress.recentSessions.length === 0 ? (
-              <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-                No completed runs yet — launch Tower Defense, Tile Drop, or Boss Battle!
-              </p>
-            ) : (
-              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                {progress.recentSessions.map((run) => (
-                  <div
-                    key={run.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">
-                        {GAME_LABELS[run.game]}{' '}
-                        <span
-                          className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                            run.victory
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {run.victory ? 'WIN' : 'RUN'}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">{run.deckTitle}</div>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <div className="font-extrabold text-slate-900">{run.score} pts</div>
-                      <div className="text-[10px] text-slate-500">
-                        {run.correct}/{run.answered} Qs
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
       </div>
+
+      {showDrillModal && (
+        <WeaknessDrillModal
+          progress={progress}
+          onAnswerRecorded={onAnswerRecorded}
+          onLogDrillSession={onLogDrillSession}
+          onClose={() => setShowDrillModal(false)}
+        />
+      )}
     </div>
   );
 }

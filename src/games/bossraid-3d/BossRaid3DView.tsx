@@ -36,7 +36,8 @@ interface BossRaid3DViewProps {
     questionId: string,
     isCorrect: boolean,
     sessionStreak: number,
-    isProcedural?: boolean
+    isProcedural?: boolean,
+    questionObj?: Question
   ) => { newlyMastered: boolean };
   onComplete: (result: GameSessionResult) => void;
   onExit: () => void;
@@ -232,14 +233,21 @@ export function BossRaid3DView({
           activeQuiz.source.id,
           true,
           s.streak,
-          activeQuiz.source.isProcedural
+          activeQuiz.source.isProcedural,
+          activeQuiz.source
         );
         if (newlyMastered) s.newlyMasteredIds.push(activeQuiz.source.id);
         sfx.correct(s.streak);
       } else {
         s.streak = 0;
-        if (!activeQuiz.source.isProcedural) s.missed.push(activeQuiz.source);
-        onAnswerRecorded(activeQuiz.source.id, false, 0, activeQuiz.source.isProcedural);
+        s.missed.push(activeQuiz.source);
+        onAnswerRecorded(
+          activeQuiz.source.id,
+          false,
+          0,
+          activeQuiz.source.isProcedural,
+          activeQuiz.source
+        );
         sfx.wrong();
       }
     },

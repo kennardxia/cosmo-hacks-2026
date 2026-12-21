@@ -21,6 +21,7 @@ const GAME_TITLES = {
   'td-3d': 'Tower Defense',
   'skytiles-3d': 'Tile Drop',
   'bossraid-3d': 'Boss Battle',
+  'weak-drill': 'Weakness Drill',
 } as const;
 
 export function StudyRecapView({

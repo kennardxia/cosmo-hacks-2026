@@ -51,7 +51,8 @@ interface Td3DViewProps {
     questionId: string,
     isCorrect: boolean,
     sessionStreak: number,
-    isProcedural?: boolean
+    isProcedural?: boolean,
+    questionObj?: Question
   ) => { newlyMastered: boolean };
   onComplete: (result: GameSessionResult) => void;
   onExit: () => void;
@@ -231,7 +232,8 @@ export function Td3DView({
         activeQuiz.source.id,
         true,
         s.streak,
-        activeQuiz.source.isProcedural
+        activeQuiz.source.isProcedural,
+        activeQuiz.source
       );
       if (newlyMastered) s.newlyMasteredIds.push(activeQuiz.source.id);
 
@@ -246,8 +248,14 @@ export function Td3DView({
     } else {
       s.streak = 0;
       setStreak(0);
-      if (!activeQuiz.source.isProcedural) s.missed.push(activeQuiz.source);
-      onAnswerRecorded(activeQuiz.source.id, false, 0, activeQuiz.source.isProcedural);
+      s.missed.push(activeQuiz.source);
+      onAnswerRecorded(
+        activeQuiz.source.id,
+        false,
+        0,
+        activeQuiz.source.isProcedural,
+        activeQuiz.source
+      );
       sfx.wrong();
       engineRef.current?.addQuizReward(12, 0, false);
       return { rewardLabel: '+12g · Added to Weak-Spot Queue' };

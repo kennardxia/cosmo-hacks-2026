@@ -6,6 +6,10 @@ export type GradeId = 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
 export type GameModeId = 'td-3d' | 'skytiles-3d' | 'bossraid-3d';
 
+export type SessionActivityId = GameModeId | 'weak-drill';
+
+export type ThemeMode = 'light' | 'dark';
+
 export type HeroSkinId =
   | 'knight'
   | 'ranger'
@@ -44,11 +48,25 @@ export interface QuestionStat {
   streak: number;
   lastSeen: number;
   isWeakSpot: boolean;
+  addedAt?: number;
+  subject?: SubjectId;
+  grade?: GradeId;
+  topic?: string;
+}
+
+export interface TopicStat {
+  key: string;
+  subject: SubjectId;
+  grade: GradeId;
+  topic: string;
+  correct: number;
+  wrong: number;
+  lastSeen: number;
 }
 
 export interface GameSessionResult {
   id: string;
-  game: GameModeId;
+  game: SessionActivityId;
   subject: SubjectId;
   yearTier: YearTierId;
   grade?: GradeId;
@@ -104,8 +122,11 @@ export interface PlayerProgress {
   equippedSkin: HeroSkinId;
   muted: boolean;
   volume: number;
+  theme: ThemeMode;
   lastPlayed?: LastPlayedRef;
   questionStats: Record<string, QuestionStat>;
+  topicStats: Record<string, TopicStat>;
+  savedWeakQuestions: Record<string, Question>;
   recentSessions: GameSessionResult[];
   lastUpdated: number;
 }
