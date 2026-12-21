@@ -15,6 +15,17 @@
 import { SUBJECTS, GRADES } from '../src/config/subjects';
 import { BUILT_IN_QUESTIONS, getBuiltInPoolForGrade } from '../src/data';
 import { generateProceduralQuestion } from '../src/data/procedural';
+import {
+  ALCHEMY_ELEMENTS,
+  ALCHEMY_ELEMENT_MAP,
+  ALCHEMY_STARTERS,
+  CLEAN_ALCHEMY_RECIPES,
+} from '../src/data/alchemyRecipes';
+import {
+  VALID_WORDLE_GUESSES,
+  WORDLE_BANKS,
+  type WordleDifficulty,
+} from '../src/data/wordleWords';
 import { RandomQuestionDeck } from '../src/utils/quizPicker';
 import { createDefaultProgress } from '../src/utils/storage';
 import type { Question } from '../src/types';
@@ -292,8 +303,60 @@ for (const s of SUBJECTS) {
   }
 }
 
+// 3. Audit Science Alchemy Lab Graph (100% BFS Reachability + Integrity!)
+const alchemyIds = new Set<string>();
+for (const el of ALCHEMY_ELEMENTS) {
+  if (alchemyIds.has(el.id)) errors.push(`[alchemy] Duplicate element id: ${el.id}`);
+  alchemyIds.add(el.id);
+  if (!el.name.trim() || !el.desc.trim()) errors.push(`[alchemy] Missing name/desc for ${el.id}`);
+}
+for (const r of CLEAN_ALCHEMY_RECIPES) {
+  if (!ALCHEMY_ELEMENT_MAP[r.a]) errors.push(`[alchemy] Unknown recipe input a="${r.a}"`);
+  if (!ALCHEMY_ELEMENT_MAP[r.b]) errors.push(`[alchemy] Unknown recipe input b="${r.b}"`);
+  if (!ALCHEMY_ELEMENT_MAP[r.result]) errors.push(`[alchemy] Unknown recipe result="${r.result}"`);
+}
+const reachable = new Set<string>(ALCHEMY_STARTERS);
+let grew = true;
+while (grew) {
+  grew = false;
+  for (const r of CLEAN_ALCHEMY_RECIPES) {
+    if (reachable.has(r.a) && reachable.has(r.b) && !reachable.has(r.result)) {
+      reachable.add(r.result);
+      grew = true;
+    }
+  }
+}
+for (const el of ALCHEMY_ELEMENTS) {
+  if (!reachable.has(el.id)) {
+    errors.push(`[alchemy] UNREACHABLE element from starters: ${el.id} (${el.name})`);
+  }
+}
+
+// 4. Audit Wordle Dictionaries (Easy / Medium / Hard — Strictly 5 Uppercase A-Z, Zero Duplicates!)
+const wordleSeen = new Set<string>();
+let totalWordleTargets = 0;
+for (const tier of ['easy', 'medium', 'hard'] as WordleDifficulty[]) {
+  const bank = WORDLE_BANKS[tier];
+  if (bank.length < 180) {
+    errors.push(`[wordle] Tier "${tier}" has too few words: ${bank.length}`);
+  }
+  for (const item of bank) {
+    totalWordleTargets++;
+    if (!/^[A-Z]{5}$/.test(item.word)) {
+      errors.push(`[wordle:${tier}] Invalid 5-letter word: "${item.word}"`);
+    }
+    if (wordleSeen.has(item.word)) {
+      errors.push(`[wordle:${tier}] Duplicate target word across/within tiers: "${item.word}"`);
+    }
+    wordleSeen.add(item.word);
+    if (!item.def || item.def.trim().length < 10) {
+      errors.push(`[wordle:${tier}] Missing/short definition for "${item.word}"`);
+    }
+  }
+}
+
 if (errors.length > 0) {
-  console.error(`QUESTION AUDIT FAILED with ${errors.length} error(s):`);
+  console.error(`FULL DATA AUDIT FAILED with ${errors.length} error(s):`);
   for (const e of errors.slice(0, 40)) console.error('  -', e);
   process.exit(1);
 }
@@ -307,6 +370,17 @@ console.log(
       proceduralSamplesVerified: totalProcedural,
       uniqueProceduralVariationsSampled: uniqueProcPrompts.size,
       formulaRecomputationsPassed: formulaChecked,
+      alchemyElementsTotal: ALCHEMY_ELEMENTS.length,
+      alchemyRecipesClean: CLEAN_ALCHEMY_RECIPES.length,
+      alchemyReachableFromStarters: reachable.size,
+      alchemyReachabilityPct: Math.round((reachable.size / ALCHEMY_ELEMENTS.length) * 100),
+      wordleTargetWordsVerified: totalWordleTargets,
+      wordleByTier: {
+        easy: WORDLE_BANKS.easy.length,
+        medium: WORDLE_BANKS.medium.length,
+        hard: WORDLE_BANKS.hard.length,
+      },
+      wordleValidGuessDictionary: VALID_WORDLE_GUESSES.size,
       errors: 0,
     },
     null,

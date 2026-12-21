@@ -5,18 +5,39 @@ import {
   Castle,
   CheckCircle2,
   Clock,
+  Crown,
   Download,
   Flame,
+  FlaskConical,
   Grid2x2,
+  RefreshCw,
   RotateCcw,
   Save,
   Swords,
   Target,
+  Trash2,
   Upload,
 } from 'lucide-react';
-import type { GameModeId, GameSessionResult, PlayerProgress, Question, SessionActivityId, SubjectId } from '../types';
-import { GRADE_MAP, GRADES, SUBJECT_MAP, SUBJECTS, computeRank, normalizeGrade } from '../config/subjects';
+import type {
+  ChessSavedGame,
+  GameModeId,
+  GameSessionResult,
+  PlayerProgress,
+  Question,
+  SessionActivityId,
+  SubjectId,
+} from '../types';
+import {
+  DIFFICULTY_MAP,
+  GRADE_MAP,
+  GRADES,
+  SUBJECT_MAP,
+  SUBJECTS,
+  computeRank,
+  normalizeGrade,
+} from '../config/subjects';
 import { BUILT_IN_QUESTIONS, getBuiltInPoolForGrade } from '../data';
+import { ALCHEMY_ELEMENTS } from '../data/alchemyRecipes';
 import {
   exportProgressBackup,
   formatSessionTimestamp,
@@ -31,6 +52,9 @@ interface ProgressViewProps {
   progress: PlayerProgress;
   desktopSavePath?: string;
   onImportProgress: (next: PlayerProgress) => void;
+  onRefreshProgress: () => Promise<void>;
+  onClearHistory: (modeFilter?: SessionActivityId | 'all') => void;
+  onOpenChessReview: (review: ChessSavedGame) => void;
   onResetProgress: () => void;
   onPracticeWeakSpots: (mode: GameModeId) => void;
   onAnswerRecorded: (
@@ -47,16 +71,27 @@ const ACTIVITY_LABELS: Record<SessionActivityId, string> = {
   'td-3d': 'Tower Defense',
   'skytiles-3d': 'Tile Drop',
   'bossraid-3d': 'Boss Battle',
+  'quick-quiz': 'Quick Quiz',
   'weak-drill': 'Weakness Drill',
+  chess: 'Stockfish Chess',
+  wordle: 'Wordle',
+  'vault-defuse': 'Vault Defuse 3D',
+  'laser-golf': 'Laser Golf 3D',
+  alchemy: 'Alchemy Lab',
 };
 
 function getSessionRating(correct: number, answered: number, victory: boolean): {
   label: string;
   cls: string;
 } {
-  const pct = answered > 0 ? Math.round((correct / answered) * 100) : victory ? 100 : 0;
-  if (pct >= 85) return { label: 'Mastered', cls: 'bg-emerald-500 text-white' };
-  if (pct >= 70) return { label: 'Passed', cls: 'bg-teal-500 text-white' };
+  if (answered === 0) {
+    return victory
+      ? { label: 'Completed', cls: 'bg-emerald-500 text-white' }
+      : { label: 'Played', cls: 'bg-slate-500 text-white' };
+  }
+  const pct = Math.round((correct / answered) * 100);
+  if (pct >= 85 || (victory && answered <= 3)) return { label: 'Mastered', cls: 'bg-emerald-500 text-white' };
+  if (pct >= 70 || victory) return { label: 'Passed', cls: 'bg-teal-500 text-white' };
   return { label: 'Needs Work', cls: 'bg-amber-500 text-white' };
 }
 
@@ -64,6 +99,9 @@ export function ProgressView({
   progress,
   desktopSavePath,
   onImportProgress,
+  onRefreshProgress,
+  onClearHistory,
+  onOpenChessReview,
   onResetProgress,
   onPracticeWeakSpots,
   onAnswerRecorded,
@@ -71,8 +109,10 @@ export function ProgressView({
 }: ProgressViewProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [historyFilter, setHistoryFilter] = useState<'all' | SubjectId>('all');
+  const [historyFilter, setHistoryFilter] = useState<'all' | SubjectId | 'games'>('all');
   const [showDrillModal, setShowDrillModal] = useState(false);
 
   const rank = computeRank(progress.xp);
@@ -87,11 +127,21 @@ export function ProgressView({
   const filteredSessions =
     historyFilter === 'all'
       ? progress.recentSessions
-      : progress.recentSessions.filter((s) => s.subject === historyFilter);
+      : historyFilter === 'games'
+        ? progress.recentSessions.filter((s) =>
+            ['chess', 'wordle', 'vault-defuse', 'laser-golf', 'alchemy'].includes(s.game)
+          )
+        : progress.recentSessions.filter((s) => s.subject === historyFilter);
 
-  // 7-day activity count
   const weekCutoff = Date.now() - 7 * 86_400_000;
   const weekSessions = progress.recentSessions.filter((s) => s.timestamp >= weekCutoff).length;
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await onRefreshProgress();
+    setRefreshing(false);
+    setStatusMsg({ ok: true, text: 'Analytics refreshed from offline save file!' });
+  };
 
   const handleExport = async () => {
     const res = await exportProgressBackup(progress);
@@ -137,14 +187,14 @@ export function ProgressView({
   return (
     <div className="h-[calc(100vh-54px)] overflow-y-auto bg-[var(--sf-bg)] px-5 py-6">
       <div className="mx-auto max-w-6xl space-y-5 pb-8">
-        {/* Header + Export / Restore / Reset Toolbar (Matches Reference Image 4!) */}
+        {/* Header + Refresh / Clear History / Export / Restore / Reset Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-bold text-[var(--sf-text)] sm:text-3xl">
               Progress &amp; Weakness Checker
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--sf-muted)]">
-              <span>Track your Cambridge study milestones and eliminate weak spots.</span>
+              <span>Full timestamped history, Chess reviews, Alchemy milestones &amp; weak spots.</span>
               <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
                 <Save className="h-3.5 w-3.5" />
                 {desktopSavePath ? `Saved to ${desktopSavePath}` : 'Auto-saved offline'}
@@ -155,19 +205,27 @@ export function ProgressView({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => void handleRefresh()}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-blue-500 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <button
+              type="button"
               onClick={() => void handleExport()}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3.5 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5 text-emerald-500" />
-              Export Save (.json)
+              Export (.json)
             </button>
             <button
               type="button"
               onClick={() => void handleImportClick()}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3.5 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-xl border-2 border-[var(--sf-border)] border-b-4 bg-[var(--sf-surface)] px-3 py-2 text-xs font-bold text-[var(--sf-text)] hover:bg-[var(--sf-surface-2)] cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5 text-blue-500" />
-              Restore Save
+              Restore
             </button>
             <input
               ref={fileRef}
@@ -183,7 +241,7 @@ export function ProgressView({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset
+                Reset All
               </button>
             ) : (
               <div className="flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs">
@@ -193,7 +251,7 @@ export function ProgressView({
                   onClick={() => {
                     onResetProgress();
                     setConfirmReset(false);
-                    setStatusMsg({ ok: true, text: 'Save progress cleared.' });
+                    setStatusMsg({ ok: true, text: 'All save progress reset.' });
                   }}
                   className="rounded-lg bg-rose-600 px-2 py-0.5 font-bold text-white cursor-pointer"
                 >
@@ -223,9 +281,8 @@ export function ProgressView({
           </div>
         )}
 
-        {/* Main 2-Column Layout Matching Reference Image 4 (Left: KPIs + Study History | Right: Weakness Checker!) */}
+        {/* Main 2-Column Layout: Left KPIs + Study History + Saved Chess Reviews | Right Weakness Checker */}
         <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr] lg:items-start">
-          {/* LEFT COLUMN: 4 KPI Cards + Filterable Timestamped Study History */}
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="studio-card rounded-2xl p-4">
@@ -275,19 +332,58 @@ export function ProgressView({
               </div>
             </div>
 
-            {/* Study History Card (Exact Timestamped Log + Subject Filters!) */}
+            {/* Study History Card (Timestamped Log + Filters + Clear History!) */}
             <section className="studio-card rounded-3xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[var(--sf-text)]">
                   <Clock className="h-4.5 w-4.5 text-blue-500" />
-                  Study History
+                  Study &amp; Games History
                 </h2>
-                <span className="text-xs font-bold tabular-nums text-[var(--sf-muted)]">
-                  {filteredSessions.length} Session{filteredSessions.length === 1 ? '' : 's'}
-                </span>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold tabular-nums text-[var(--sf-muted)]">
+                    {filteredSessions.length} Session{filteredSessions.length === 1 ? '' : 's'}
+                  </span>
+                  {progress.recentSessions.length > 0 && !confirmClearHistory && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearHistory(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Clear History
+                    </button>
+                  )}
+                  {confirmClearHistory && (
+                    <div className="flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px]">
+                      <span className="font-bold text-rose-600 dark:text-rose-300">Clear log?</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearHistory('all');
+                          setConfirmClearHistory(false);
+                          setStatusMsg({
+                            ok: true,
+                            text: 'Session history cleared (XP, Mastery & Weak Spots kept).',
+                          });
+                        }}
+                        className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white cursor-pointer"
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearHistory(false)}
+                        className="rounded bg-[var(--sf-surface)] px-2 py-0.5 font-bold text-[var(--sf-text)] cursor-pointer"
+                      >
+                        No
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Subject Filter Pills */}
+              {/* Filter Pills */}
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <button
                   type="button"
@@ -298,7 +394,18 @@ export function ProgressView({
                       : 'bg-[var(--sf-surface-2)] text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
                   }`}
                 >
-                  All Sessions
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryFilter('games')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    historyFilter === 'games'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-[var(--sf-surface-2)] text-[var(--sf-muted)] hover:text-[var(--sf-text)]'
+                  }`}
+                >
+                  Games &amp; Lab
                 </button>
                 {SUBJECTS.map((s) => (
                   <button
@@ -318,19 +425,19 @@ export function ProgressView({
 
               {filteredSessions.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-5 text-center text-xs text-[var(--sf-muted)]">
-                  No sessions recorded yet for this filter — play Tower Defense, Tile Drop, Boss
-                  Battle, or Weakness Drill to populate your timestamped timeline!
+                  No sessions recorded for this filter yet — play any Quiz, 3D Game, Chess, Wordle,
+                  or Science Alchemy milestone to populate your timestamped log!
                 </div>
               ) : (
                 <div className="mt-4 max-h-[320px] overflow-x-auto overflow-y-auto">
-                  <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                  <table className="w-full min-w-[560px] border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-[var(--sf-border)] text-[11px] font-bold text-[var(--sf-muted)]">
-                        <th className="py-2 pr-3">Time</th>
-                        <th className="px-2 py-2">Grade &amp; Subject</th>
-                        <th className="px-2 py-2">Game Mode</th>
-                        <th className="px-2 py-2">Score</th>
-                        <th className="py-2 pl-2 text-right">Rating</th>
+                        <th className="py-2 pr-3">Date &amp; Time</th>
+                        <th className="px-2 py-2">Mode / Tier</th>
+                        <th className="px-2 py-2">Subject</th>
+                        <th className="px-2 py-2">Result</th>
+                        <th className="py-2 pl-2 text-right">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -354,15 +461,24 @@ export function ProgressView({
                               {formatSessionTimestamp(run.timestamp)}
                             </td>
                             <td className="px-2 py-2.5 font-bold text-[var(--sf-text)]">
-                              {gLabel} {subj.shortName}
+                              <div>{ACTIVITY_LABELS[run.game]}</div>
+                              {run.difficulty && (
+                                <span className="text-[10px] font-semibold text-[var(--sf-muted)]">
+                                  {DIFFICULTY_MAP[run.difficulty].label}
+                                </span>
+                              )}
                             </td>
                             <td className="px-2 py-2.5 font-semibold text-[var(--sf-muted)]">
-                              {ACTIVITY_LABELS[run.game]}
+                              {run.game === 'chess'
+                                ? 'Strategy'
+                                : `${gLabel} ${subj.shortName}`}
                             </td>
                             <td className="px-2 py-2.5 font-bold tabular-nums text-[var(--sf-text)]">
-                              {run.answered > 0
-                                ? `${pct}% (${run.correct}/${run.answered})`
-                                : `${run.score} pts`}
+                              {run.metaNote
+                                ? run.metaNote
+                                : run.answered > 0
+                                  ? `${pct}% (${run.correct}/${run.answered})`
+                                  : `${run.score} pts`}
                             </td>
                             <td className="py-2.5 pl-2 text-right">
                               <span
@@ -379,9 +495,44 @@ export function ProgressView({
                 </div>
               )}
             </section>
+
+            {/* Saved Stockfish Chess Reviews (Clickable to Re-Open in Game Review!) */}
+            {progress.chessReviews.length > 0 && (
+              <section className="studio-card rounded-3xl p-5">
+                <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-[var(--sf-text)]">
+                  <Crown className="h-4.5 w-4.5 text-emerald-500" />
+                  Saved Stockfish Chess Game Reviews ({progress.chessReviews.length})
+                </h2>
+                <div className="space-y-2">
+                  {progress.chessReviews.slice(0, 6).map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] px-4 py-2.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-[var(--sf-text)]">
+                          {rev.result} · Stockfish {rev.difficultyLabel} (Lv.{rev.skillLevel})
+                        </div>
+                        <div className="mt-0.5 tabular-nums text-[11px] text-[var(--sf-muted)]">
+                          {formatSessionTimestamp(rev.timestamp)} · White {rev.whiteAccuracy}% ·
+                          Black {rev.blackAccuracy}% · {rev.moves.length} plies
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onOpenChessReview(rev)}
+                        className="btn-tactile btn-primary-blue rounded-xl px-3.5 py-1.5 text-[11px] font-bold cursor-pointer"
+                      >
+                        Open Review
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
-          {/* RIGHT COLUMN: Highlighted Orange-Bordered Weakness Checker Panel (Reference Image 4!) */}
+          {/* RIGHT COLUMN: Highlighted Weakness Checker Panel */}
           <aside className="studio-card rounded-3xl border-2 border-orange-400/70 p-5 shadow-md">
             <h2 className="font-display text-xl font-bold text-[var(--sf-text)]">
               Weakness Checker
@@ -456,8 +607,8 @@ export function ProgressView({
 
               {weakSpots.length === 0 ? (
                 <div className="mt-2.5 rounded-2xl border border-[var(--sf-border)] bg-[var(--sf-surface-2)] p-3.5 text-xs text-[var(--sf-muted)]">
-                  Queue is empty — every wrong answer from any 3D game appears right here so you can
-                  master it!
+                  Queue is empty — every wrong answer from any quiz or 3D game appears right here
+                  until mastered twice in a row!
                 </div>
               ) : (
                 <div className="mt-2.5 grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
@@ -498,7 +649,6 @@ export function ProgressView({
               )}
             </div>
 
-            {/* Big Tactile Orange Practice Weaknesses CTA (Reference Image 4!) */}
             <div className="mt-5 space-y-2">
               <button
                 type="button"
@@ -543,8 +693,8 @@ export function ProgressView({
           </aside>
         </div>
 
-        {/* 3 Game High-Score Summary Cards */}
-        <div className="grid gap-3.5 sm:grid-cols-3">
+        {/* 4 Summary Milestone Cards (3D Games + Alchemy & Arcade) */}
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="studio-card flex items-center gap-3.5 rounded-2xl p-4">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <Castle className="h-5 w-5" />
@@ -585,7 +735,23 @@ export function ProgressView({
                 {progress.bossRaidBestScore.toLocaleString()} pts
               </div>
               <div className="text-[11px] text-[var(--sf-muted)]">
-                {progress.bossRaidDefeated.length}/4 Subject Bosses defeated
+                {progress.bossRaidDefeated.length}/4 Bosses defeated
+              </div>
+            </div>
+          </div>
+
+          <div className="studio-card flex items-center gap-3.5 rounded-2xl p-4">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
+              <FlaskConical className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[var(--sf-muted)]">Alchemy &amp; Arcade</div>
+              <div className="font-display text-lg font-bold text-[var(--sf-text)]">
+                {progress.alchemyDiscovered.length}/{ALCHEMY_ELEMENTS.length} Lab
+              </div>
+              <div className="text-[11px] text-[var(--sf-muted)]">
+                {progress.wordleStats.won} Wordle · {progress.vaultDefuseWins} Vault ·{' '}
+                {progress.laserGolfWins} Golf
               </div>
             </div>
           </div>
