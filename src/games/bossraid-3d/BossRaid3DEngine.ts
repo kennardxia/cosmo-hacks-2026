@@ -13,6 +13,7 @@ import {
   instantiateHeroActor,
   instantiateMonsterActor,
   instantiateStaticModel,
+  lerpAngle,
   preloadModels,
   type AnimatedActor,
 } from '../../three/assetLoader';
@@ -182,7 +183,7 @@ export class BossRaid3DEngine {
 
     this.buildColosseum();
 
-    void preloadModels(['hero_knight', 'boss_colossus', 'crystal_shrine']).then(() =>
+    void preloadModels(['hero_knight', 'boss_colossus', 'crystal_shrine', 'colosseum_arena']).then(() =>
       this.spawnActors(skinId)
     );
 
@@ -211,61 +212,47 @@ export class BossRaid3DEngine {
   private buildColosseum(): void {
     const subj = SUBJECT_MAP[this.subjectId];
 
-    // Sculpted floating sandstone colosseum disk + layered rock underside
-    const floor = new THREE.Mesh(
-      new THREE.CylinderGeometry(ARENA_RADIUS + 1.0, ARENA_RADIUS + 1.4, 1.6, 28),
-      flatMat(0xd9ccb0, { roughness: 0.84 })
-    );
-    floor.position.y = -0.8;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    // Load our High-Craft Sculta Colosseum Arena (fluted columns, stone curb, bronze braziers, underside cliff)!
+    void instantiateStaticModel('colosseum_arena', undefined, {
+      centerXZ: true,
+      restOnYZero: false,
+    }).then((colModel) => {
+      if (this.disposed) return;
+      if (colModel) {
+        colModel.position.y = 0.0;
+        this.scene.add(colModel);
+      } else {
+        const floor = new THREE.Mesh(
+          new THREE.CylinderGeometry(ARENA_RADIUS + 1.0, ARENA_RADIUS + 1.4, 1.6, 28),
+          flatMat(0xd9ccb0, { roughness: 0.84 })
+        );
+        floor.position.y = -0.8;
+        floor.receiveShadow = true;
+        this.scene.add(floor);
+      }
+    });
 
-    const underRock = new THREE.Mesh(
-      new THREE.ConeGeometry(ARENA_RADIUS * 0.92, 8.5, 12),
-      flatMat(0x6e5944, { roughness: 0.96 })
-    );
-    underRock.rotation.x = Math.PI;
-    underRock.position.y = -5.8;
-    this.scene.add(underRock);
-
-    // Ornate golden & subject-colored colosseum floor rings
+    // Ornate golden & subject-colored colosseum floor rune rings
     const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(ARENA_RADIUS - 0.5, ARENA_RADIUS, 40),
+      new THREE.RingGeometry(ARENA_RADIUS - 0.8, ARENA_RADIUS - 0.35, 40),
       new THREE.MeshBasicMaterial({ color: 0xf5b731, side: THREE.DoubleSide })
     );
     outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = 0.03;
+    outerRing.position.y = 0.04;
     this.scene.add(outerRing);
 
     const innerSeal = new THREE.Mesh(
       new THREE.RingGeometry(4.4, 4.85, 32),
-      new THREE.MeshBasicMaterial({ color: subj.accentNum, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      new THREE.MeshBasicMaterial({
+        color: subj.accentNum,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.7,
+      })
     );
     innerSeal.rotation.x = -Math.PI / 2;
-    innerSeal.position.y = 0.03;
+    innerSeal.position.y = 0.04;
     this.scene.add(innerSeal);
-
-    // Perimeter Colosseum Arches & Subject Banners
-    const pillarMat = flatMat(0xb8ad97);
-    const bannerMat = flatMat(subj.accentNum);
-    const numPillars = 12;
-    for (let i = 0; i < numPillars; i++) {
-      const a = (i / numPillars) * Math.PI * 2;
-      const px = Math.cos(a) * (ARENA_RADIUS + 0.55);
-      const pz = Math.sin(a) * (ARENA_RADIUS + 0.55);
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 4.4, 7), pillarMat);
-      pillar.position.set(px, 2.2, pz);
-      pillar.castShadow = true;
-      pillar.receiveShadow = true;
-      this.scene.add(pillar);
-
-      if (i % 2 === 0) {
-        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.9), bannerMat);
-        banner.position.set(px * 0.95, 2.9, pz * 0.95);
-        banner.rotation.y = -a;
-        this.scene.add(banner);
-      }
-    }
 
     // Floating sunlit clouds
     for (let i = 0; i < 7; i++) {
@@ -433,9 +420,9 @@ export class BossRaid3DEngine {
       this.particles.shockwave(this.bossPos.clone().setY(0.25), beamCol, isCrit ? 7.5 : 5.0, 0.55);
       this.shake = isCrit ? 0.72 : 0.4;
 
-      this.heroActor?.play('attack', 0.08);
-      this.bossActor?.flashHit(0.28);
-      this.bossActor?.play(this.bossHp <= 0 ? 'fall' : 'hit', 0.08);
+      this.heroActor?.playOneShot('attack', 0.52, 0.06);
+      this.bossActor?.flashHit(0.30);
+      this.bossActor?.playOneShot(this.bossHp <= 0 ? 'fall' : 'hit', this.bossHp <= 0 ? 2.5 : 0.65, 0.06);
 
       this.emitFloat(
         this.bossPos.clone().setY(4.2),
@@ -624,7 +611,7 @@ export class BossRaid3DEngine {
 
   private launchNextBossPattern(): void {
     this.attackCounter += 1;
-    this.bossActor?.play('attack', 0.08);
+    this.bossActor?.playOneShot('attack', 0.76, 0.08);
     const dur = this.bossPhase === 3 ? 0.95 : this.bossPhase === 2 ? 1.15 : 1.35;
 
     if (this.attackCounter % 3 === 0) {
@@ -677,7 +664,8 @@ export class BossRaid3DEngine {
       ix /= len;
       iz /= len;
       this.dashDir.set(ix, 0, iz);
-      this.heroFacing = Math.atan2(ix, iz);
+      const targetAngle = Math.atan2(ix, iz);
+      this.heroFacing = lerpAngle(this.heroFacing, targetAngle, dt * 16);
     }
 
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
@@ -688,10 +676,16 @@ export class BossRaid3DEngine {
       this.dashTimer -= dt;
       this.heroPos.addScaledVector(this.dashDir, baseSpeed * 2.85 * dt);
       this.heroActor?.play('run', 0.06);
+      if (Math.random() < 0.65) {
+        this.particles.burst(this.heroPos.clone().setY(0.45), 0x38bdf8, 2, 2.2, 0.55);
+      }
     } else if (moving) {
       this.heroPos.x += ix * baseSpeed * dt;
       this.heroPos.z += iz * baseSpeed * dt;
       this.heroActor?.play('run', 0.1);
+      if (Math.random() < 0.22) {
+        this.particles.burst(this.heroPos.clone().setY(0.18), 0xe2d6be, 1, 1.4, 0.35);
+      }
     } else {
       this.heroActor?.play('idle', 0.14);
     }
@@ -713,16 +707,20 @@ export class BossRaid3DEngine {
     if (this.heroActor) {
       this.heroActor.group.position.copy(this.heroPos);
       this.heroActor.group.rotation.y = this.heroFacing;
+      // Dynamic dash stretch & sprint momentum lean
+      const targetScaleY = this.dashTimer > 0 ? 0.90 : 1.0;
+      const targetScaleZ = this.dashTimer > 0 ? 1.16 : 1.0;
+      this.heroActor.group.scale.lerp(new THREE.Vector3(1, targetScaleY, targetScaleZ), Math.min(1, dt * 16));
       this.heroActor.group.visible = this.invulnTimer <= 0 || Math.floor(this.elapsed * 20) % 2 === 0;
     }
 
-    // 2. Boss AI, Facing & Phase Attacks
+    // 2. Boss AI, Smooth Turn Facing & Phase Attacks
     if (this.bossStaggerTimer > 0) {
       this.bossStaggerTimer = Math.max(0, this.bossStaggerTimer - dt);
     } else {
       const lookDir = this.heroPos.clone().sub(this.bossPos).setY(0);
       const dist = lookDir.length();
-      this.bossFacing = Math.atan2(lookDir.x, lookDir.z);
+      this.bossFacing = lerpAngle(this.bossFacing, Math.atan2(lookDir.x, lookDir.z), dt * 6.5);
       if (dist > 6.5) {
         lookDir.divideScalar(dist);
         const bossSpd = this.bossPhase === 3 ? 2.6 : 1.75;

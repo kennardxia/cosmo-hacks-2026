@@ -108,6 +108,12 @@ export async function instantiateStaticModel(
   return wrapper;
 }
 
+export function lerpAngle(current: number, target: number, alpha: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * Math.min(1, Math.max(0, alpha));
+}
+
 export interface AnimatedActor {
   group: THREE.Group;
   isGlb: boolean;
@@ -116,6 +122,7 @@ export interface AnimatedActor {
   currentClip: string;
   fallbackHeroRig?: HeroRig;
   play: (name: string, fadeSec?: number) => void;
+  playOneShot: (name: string, lockSec?: number, fadeSec?: number) => void;
   update: (dt: number, elapsed?: number, moveSpeed?: number, airY?: number) => void;
   flashHit: (duration?: number) => void;
   dispose: () => void;
@@ -263,13 +270,13 @@ function attachHeroSkinExtras(
     const wGeoR = new THREE.BoxGeometry(0.82, 0.48, 0.06);
     wGeoR.translate(0.41, 0.08, 0);
     const wR = new THREE.Mesh(wGeoR, wingMat);
-    wR.position.set(0.22, torsoNode ? 1.24 : 1.24, -0.26);
+    wR.position.set(0.22, torsoNode ? 0.42 : 1.28, -0.26);
     wR.rotation.y = -0.35;
 
     const wGeoL = new THREE.BoxGeometry(0.82, 0.48, 0.06);
     wGeoL.translate(-0.41, 0.08, 0);
     const wL = new THREE.Mesh(wGeoL, wingMat);
-    wL.position.set(-0.22, torsoNode ? 1.24 : 1.24, -0.26);
+    wL.position.set(-0.22, torsoNode ? 0.42 : 1.28, -0.26);
     wL.rotation.y = 0.35;
 
     (torsoNode ?? root).add(wL, wR);
@@ -329,14 +336,17 @@ export async function instantiateHeroActor(
 
     let currentClip = '';
     let hitFlashTimer = 0;
+    let oneShotLock = 0;
+    const baseY = cloned.position.y;
 
-    const play = (name: string, fadeSec = 0.14) => {
+    const switchClip = (name: string, fadeSec = 0.14, restartSame = false) => {
       const targetKey = clips[name.toLowerCase()]
         ? name.toLowerCase()
         : clips.idle
           ? 'idle'
           : Object.keys(clips)[0];
-      if (!targetKey || targetKey === currentClip) return;
+      if (!targetKey) return;
+      if (targetKey === currentClip && !restartSame) return;
       const next = clips[targetKey];
       const prev = currentClip ? clips[currentClip] : null;
       next.reset();
@@ -347,7 +357,18 @@ export async function instantiateHeroActor(
       currentClip = targetKey;
     };
 
-    play('idle', 0.01);
+    const play = (name: string, fadeSec = 0.14) => {
+      const k = name.toLowerCase();
+      if (oneShotLock > 0 && k !== 'fall' && k !== 'hit' && k !== 'attack') return;
+      switchClip(k, fadeSec, false);
+    };
+
+    const playOneShot = (name: string, lockSec = 0.46, fadeSec = 0.08) => {
+      oneShotLock = Math.max(oneShotLock, lockSec);
+      switchClip(name, fadeSec, true);
+    };
+
+    switchClip('idle', 0.01, true);
 
     return {
       group,
@@ -356,8 +377,19 @@ export async function instantiateHeroActor(
       clips,
       currentClip,
       play,
-      update: (dt, elapsed = 0) => {
+      playOneShot,
+      update: (dt, elapsed = 0, moveSpeed = 0, airY = 0) => {
+        if (oneShotLock > 0) oneShotLock = Math.max(0, oneShotLock - dt);
         mixer.update(dt);
+        // Subtle athletic stride bounce & forward momentum tilt while sprinting
+        if (currentClip === 'run' && airY <= 0.05) {
+          const bounce = Math.abs(Math.sin(elapsed * 12.2)) * 0.075;
+          cloned.position.y = baseY + bounce;
+          cloned.rotation.x = THREE.MathUtils.lerp(cloned.rotation.x, 0.07 + Math.min(0.06, moveSpeed * 0.008), Math.min(1, dt * 12));
+        } else {
+          cloned.position.y = THREE.MathUtils.lerp(cloned.position.y, baseY, Math.min(1, dt * 14));
+          cloned.rotation.x = THREE.MathUtils.lerp(cloned.rotation.x, 0, Math.min(1, dt * 12));
+        }
         if (wings) {
           const flap = Math.sin(elapsed * 7.5) * 0.34;
           wings.left.rotation.y = 0.35 + flap;
@@ -393,6 +425,9 @@ export async function instantiateHeroActor(
     currentClip: 'idle',
     fallbackHeroRig: rig,
     play: (name) => {
+      fallbackState = name;
+    },
+    playOneShot: (name) => {
       fallbackState = name;
     },
     update: (_dt, elapsed = 0, moveSpeed = 0.25, airY = 0) => {
@@ -483,10 +518,13 @@ export async function instantiateMonsterActor(
 
     let currentClip = '';
     let hitFlashTimer = 0;
+    let oneShotLock = 0;
+    const baseY = cloned.position.y;
 
-    const play = (name: string, fadeSec = 0.14) => {
+    const switchClip = (name: string, fadeSec = 0.14, restartSame = false) => {
       const key = clips[name.toLowerCase()] ? name.toLowerCase() : Object.keys(clips)[0];
-      if (!key || key === currentClip) return;
+      if (!key) return;
+      if (key === currentClip && !restartSame) return;
       const next = clips[key];
       const prev = currentClip ? clips[currentClip] : null;
       next.reset();
@@ -495,7 +533,18 @@ export async function instantiateMonsterActor(
       currentClip = key;
     };
 
-    play(opts.defaultClip ?? Object.keys(clips)[0] ?? 'idle', 0.01);
+    const play = (name: string, fadeSec = 0.14) => {
+      const k = name.toLowerCase();
+      if (oneShotLock > 0 && k !== 'fall' && k !== 'hit' && k !== 'attack') return;
+      switchClip(k, fadeSec, false);
+    };
+
+    const playOneShot = (name: string, lockSec = 0.52, fadeSec = 0.08) => {
+      oneShotLock = Math.max(oneShotLock, lockSec);
+      switchClip(name, fadeSec, true);
+    };
+
+    switchClip(opts.defaultClip ?? Object.keys(clips)[0] ?? 'idle', 0.01, true);
 
     return {
       group,
@@ -504,8 +553,19 @@ export async function instantiateMonsterActor(
       clips,
       currentClip,
       play,
-      update: (dt) => {
+      playOneShot,
+      update: (dt, elapsed = 0) => {
+        if (oneShotLock > 0) oneShotLock = Math.max(0, oneShotLock - dt);
         mixer.update(dt);
+        if (modelName === 'enemy_dragon') {
+          // Wingbeat aerodynamic vertical bob!
+          cloned.position.y = baseY + Math.sin(elapsed * 7.8) * 0.22;
+        } else if (currentClip === 'run' || currentClip === 'walk') {
+          const freq = currentClip === 'run' ? 13.5 : 7.8;
+          cloned.position.y = baseY + Math.abs(Math.sin(elapsed * freq)) * 0.06;
+        } else {
+          cloned.position.y = THREE.MathUtils.lerp(cloned.position.y, baseY, Math.min(1, dt * 10));
+        }
         if (hitFlashTimer > 0) {
           hitFlashTimer = Math.max(0, hitFlashTimer - dt);
           const flash = hitFlashTimer > 0;
@@ -534,6 +594,7 @@ export async function instantiateMonsterActor(
     clips: {},
     currentClip: 'idle',
     play: () => undefined,
+    playOneShot: () => undefined,
     update: () => undefined,
     flashHit: () => undefined,
     dispose: () => undefined,

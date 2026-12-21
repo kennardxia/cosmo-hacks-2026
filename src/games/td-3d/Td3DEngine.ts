@@ -22,6 +22,7 @@ import {
 import {
   instantiateMonsterActor,
   instantiateStaticModel,
+  lerpAngle,
   preloadModels,
   type AnimatedActor,
   type ModelName,
@@ -247,6 +248,7 @@ export class Td3DEngine {
       'tower_lightning',
       'castle_keep',
       'spawn_portal',
+      'bridge_timber',
       'prop_tree_pine',
       'prop_cactus',
       'prop_rock',
@@ -450,20 +452,8 @@ export class Td3DEngine {
       }
       this.scene.add(shoreInst);
 
-      // Timber arch bridges over river
-      const bridgeMat = flatMat(0x8c562b, { roughness: 0.85 });
-      const railMat = flatMat(0x633a1b);
-      for (const bx of [-7, 0, 7]) {
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 3.2), bridgeMat);
-        deck.position.set(bx, 0.18, 0);
-        deck.castShadow = true;
-        deck.receiveShadow = true;
-        const rL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 3.1), railMat);
-        rL.position.set(bx - 1.05, 0.44, 0);
-        const rR = rL.clone();
-        rR.position.x = bx + 1.05;
-        this.scene.add(deck, rL, rR);
-      }
+      // Timber bridge anchors (swapped asynchronously to Sculta bridge_timber.glb!)
+      // Fallback planks are rendered only if GLB fails to load.
     }
 
     // 3. Winding 3D Road Segments + InstancedMesh Cobblestones & Grass Tufts!
@@ -608,14 +598,30 @@ export class Td3DEngine {
       const endPt = b.path[b.path.length - 1];
       const treeModel: ModelName = b.treeStyle === 'cactus' ? 'prop_cactus' : 'prop_tree_pine';
 
-      const [castleGlb, portalGlb, pedGlb, treeGlb, rockGlb] = await Promise.all([
+      const [castleGlb, portalGlb, pedGlb, bridgeGlb, treeGlb, rockGlb] = await Promise.all([
         instantiateStaticModel('castle_keep', 5.2),
         instantiateStaticModel('spawn_portal', 3.4),
         instantiateStaticModel('build_pedestal', 0.3),
+        b.riverZ !== undefined ? instantiateStaticModel('bridge_timber', 1.15) : Promise.resolve(null),
         instantiateStaticModel(treeModel, 2.7),
         instantiateStaticModel('prop_rock', 0.95),
       ]);
       if (this.disposed) return;
+
+      // Sculta Medieval Timber Bridges across river
+      if (b.riverZ !== undefined) {
+        for (const bx of [-7, 0, 7]) {
+          if (bridgeGlb) {
+            const br = bridgeGlb.clone(true);
+            br.position.set(bx, 0.05, b.riverZ);
+            this.scene.add(br);
+          } else {
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 3.2), flatMat(0x8c562b));
+            deck.position.set(bx, 0.18, b.riverZ);
+            this.scene.add(deck);
+          }
+        }
+      }
 
       // Castle Keep at exit
       const castle = castleGlb ?? createCastleKeep(0.84);
@@ -1155,6 +1161,9 @@ export class Td3DEngine {
     }
 
     if (isMeteor || dmg >= 38) {
+      if (enemy.kind !== 'dragon') {
+        enemy.actor.playOneShot('hit', 0.28, 0.06);
+      }
       this.emitFloatingText(
         new THREE.Vector3(enemy.x, 2.2, enemy.z),
         isMeteor ? `METEOR -${dmg}` : `-${dmg}`,
@@ -1287,7 +1296,19 @@ export class Td3DEngine {
       e.progress += step;
 
       e.actor.group.position.set(e.x, 0.12, e.z);
-      e.actor.group.rotation.y = Math.atan2(dx, dz);
+      const targetYaw = Math.atan2(dx, dz);
+      const prevYaw = e.actor.group.rotation.y;
+      e.actor.group.rotation.y = lerpAngle(prevYaw, targetYaw, dt * 10);
+      if (e.kind === 'dragon') {
+        // Bank gracefully into path turns like a winged boss!
+        let yawDelta = ((targetYaw - prevYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+        e.actor.group.rotation.z = THREE.MathUtils.lerp(
+          e.actor.group.rotation.z,
+          THREE.MathUtils.clamp(-yawDelta * 0.55, -0.38, 0.38),
+          Math.min(1, dt * 6)
+        );
+      }
       e.actor.update(dt * e.slowFactor, this.elapsed);
       e.hpBarGroup.lookAt(this.camera.position);
     }
@@ -1306,7 +1327,11 @@ export class Td3DEngine {
 
       tower.cooldown = 1 / stat.fireRate;
       if (tower.kind === 'archer' || tower.kind === 'cannon') {
-        tower.turret.rotation.y = Math.atan2(target.x - tower.x, target.z - tower.z);
+        tower.turret.rotation.y = lerpAngle(
+          tower.turret.rotation.y,
+          Math.atan2(target.x - tower.x, target.z - tower.z),
+          0.55
+        );
       }
 
       const muzzle = new THREE.Vector3(tower.x, 2.3 + tower.level * 0.32, tower.z);

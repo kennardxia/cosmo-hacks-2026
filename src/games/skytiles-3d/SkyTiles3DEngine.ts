@@ -10,7 +10,13 @@ import {
   flatMat,
   setupSunlitLighting,
 } from '../../three/sceneKit';
-import { instantiateHeroActor, preloadModels, type AnimatedActor } from '../../three/assetLoader';
+import {
+  instantiateHeroActor,
+  instantiateStaticModel,
+  lerpAngle,
+  preloadModels,
+  type AnimatedActor,
+} from '../../three/assetLoader';
 import { sfx } from '../../utils/audio';
 
 export const SKYTILES_TOTAL_ROUNDS = 8;
@@ -228,7 +234,9 @@ export class SkyTiles3DEngine {
     this.buildSkyArena();
     this.currentQuestion = this.getNextQuestion();
 
-    void preloadModels(['hero_knight']).then(() => this.spawnAllContestants(playerSkin));
+    void preloadModels(['hero_knight', 'skytile_pad', 'prop_tree_pine']).then(() =>
+      this.spawnAllContestants(playerSkin)
+    );
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
@@ -266,15 +274,24 @@ export class SkyTiles3DEngine {
       topMesh.receiveShadow = true;
       topMesh.castShadow = true;
 
-      // Sculpted stone underside below each floating tile
-      const under = new THREE.Mesh(
-        new THREE.CylinderGeometry(TILE_SIZE * 0.52, TILE_SIZE * 0.25, 1.35, 4),
-        flatMat(0x475569, { roughness: 0.92 })
-      );
-      under.rotation.y = Math.PI / 4;
-      under.position.y = -1.3;
-
-      g.add(topMesh, under);
+      // Sculpted Sculta underside sky-thruster pad loaded asynchronously
+      const underHolder = new THREE.Group();
+      g.add(topMesh, underHolder);
+      void instantiateStaticModel('skytile_pad', 2.45, { restOnYZero: false }).then((padModel) => {
+        if (this.disposed) return;
+        if (padModel) {
+          padModel.position.y = -0.15;
+          underHolder.add(padModel);
+        } else {
+          const under = new THREE.Mesh(
+            new THREE.CylinderGeometry(TILE_SIZE * 0.52, TILE_SIZE * 0.25, 1.35, 4),
+            flatMat(0x475569, { roughness: 0.92 })
+          );
+          under.rotation.y = Math.PI / 4;
+          under.position.y = -1.3;
+          underHolder.add(under);
+        }
+      });
       this.scene.add(g);
       this.tiles.push({
         idx: i,
@@ -447,7 +464,8 @@ export class SkyTiles3DEngine {
     if (k === ' ' && this.player?.alive && this.player.grounded && !this.paused) {
       this.player.velY = 9.4;
       this.player.grounded = false;
-      this.player.actor.play('jump', 0.08);
+      this.player.actor.group.scale.set(0.88, 1.16, 0.88);
+      this.player.actor.playOneShot('jump', 0.45, 0.06);
       this.particles.burst(this.player.pos.clone().setY(0.1), 0xe2e8f0, 7, 4, 0.55);
       sfx.jump();
     } else if (k === 'f') {
@@ -467,9 +485,10 @@ export class SkyTiles3DEngine {
     const [tx, tz] = TILE_CENTERS[tileIdx];
     this.player.pos.x = tx;
     this.player.pos.z = tz;
-    this.player.velY = 5.5;
+    this.player.velY = 5.6;
     this.player.grounded = false;
-    this.player.actor.play('jump', 0.06);
+    this.player.actor.group.scale.set(0.88, 1.15, 0.88);
+    this.player.actor.playOneShot('jump', 0.44, 0.06);
     this.particles.burst(new THREE.Vector3(tx, 0.2, tz), TILE_NUM[tileIdx], 12, 5, 0.7);
     sfx.jump();
     this.emitSnap();
@@ -531,9 +550,9 @@ export class SkyTiles3DEngine {
       const safe = tIdx === correctIdx;
       if (safe) {
         if (c.isPlayer) playerSurvived = true;
-        c.velY = 5.2;
+        c.velY = 5.4;
         c.grounded = false;
-        c.actor.play('jump', 0.08);
+        c.actor.playOneShot('jump', 0.45, 0.06);
       } else if (c.isPlayer && this.cloudShield) {
         // Cloud Rescue Shield saves you once!
         this.cloudShield = false;
@@ -548,7 +567,7 @@ export class SkyTiles3DEngine {
         c.alive = false;
         c.falling = true;
         c.velY = -1.2;
-        c.actor.play('fall', 0.08);
+        c.actor.playOneShot('fall', 2.4, 0.06);
       }
     }
 
@@ -693,13 +712,18 @@ export class SkyTiles3DEngine {
           iz /= len;
           p.pos.x = Math.max(-7.5, Math.min(7.5, p.pos.x + ix * speed * dt));
           p.pos.z = Math.max(-7.5, Math.min(7.5, p.pos.z + iz * speed * dt));
-          p.facing = Math.atan2(ix, iz);
-          if (p.grounded) p.actor.play('run', 0.1);
+          p.facing = lerpAngle(p.facing, Math.atan2(ix, iz), dt * 16);
+          if (p.grounded) {
+            p.actor.play('run', 0.1);
+            if (Math.random() < 0.20) {
+              this.particles.burst(p.pos.clone().setY(0.12), 0xffffff, 1, 1.3, 0.35);
+            }
+          }
         } else if (p.grounded) {
           p.actor.play('idle', 0.14);
         }
 
-        // Gravity & platform landing
+        // Gravity, platform landing & tactile squash-stretch!
         const supported = this.isOnAnySupport(p.pos.x, p.pos.z);
         if (!p.grounded || !supported) {
           p.velY -= 25 * dt;
@@ -708,11 +732,13 @@ export class SkyTiles3DEngine {
             p.pos.y = 0;
             p.velY = 0;
             p.grounded = true;
+            p.actor.group.scale.set(1.16, 0.84, 1.16);
+            this.particles.burst(p.pos.clone().setY(0.1), 0xf8fafc, 5, 2.8, 0.45);
           } else if (p.pos.y < -10) {
             // Fell off outer gap
             p.alive = false;
             p.falling = true;
-            p.actor.play('fall', 0.08);
+            p.actor.playOneShot('fall', 2.4, 0.06);
           }
         }
       } else if (p.falling) {
@@ -722,6 +748,7 @@ export class SkyTiles3DEngine {
 
       p.actor.group.position.copy(p.pos);
       p.actor.group.rotation.y = p.facing;
+      p.actor.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 12));
       p.actor.update(dt, this.elapsed, 1, p.pos.y);
 
       // Update floating golden player marker arrow
@@ -747,13 +774,13 @@ export class SkyTiles3DEngine {
               const spd = 6.2;
               c.pos.x += (dx / dist) * spd * dt;
               c.pos.z += (dz / dist) * spd * dt;
-              c.facing = Math.atan2(dx, dz);
+              c.facing = lerpAngle(c.facing, Math.atan2(dx, dz), dt * 11);
               if (c.grounded) c.actor.play('run', 0.1);
               // Jump dramatically when crossing the center gap!
               if (c.grounded && (Math.abs(c.pos.x) < 0.7 || Math.abs(c.pos.z) < 0.7)) {
                 c.velY = 8.4;
                 c.grounded = false;
-                c.actor.play('jump', 0.08);
+                c.actor.playOneShot('jump', 0.44, 0.06);
               }
             } else if (c.grounded) {
               c.actor.play('idle', 0.15);
@@ -767,6 +794,7 @@ export class SkyTiles3DEngine {
             c.pos.y = 0;
             c.velY = 0;
             c.grounded = true;
+            c.actor.group.scale.set(1.14, 0.86, 1.14);
           }
         }
       } else if (c.falling) {
@@ -776,6 +804,7 @@ export class SkyTiles3DEngine {
 
       c.actor.group.position.copy(c.pos);
       c.actor.group.rotation.y = c.facing;
+      c.actor.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 12));
       c.actor.update(dt, this.elapsed, 1, c.pos.y);
     }
 
