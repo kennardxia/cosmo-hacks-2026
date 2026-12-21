@@ -260,11 +260,17 @@ function verifyProceduralFormula(q: Question): void {
   }
 }
 
-// 1. Audit ALL Curated Questions
+// 1. Audit ALL Curated Questions (Unique IDs + Unique Prompts + Integrity)
 const idSet = new Set<string>();
+const promptSet = new Set<string>();
 for (const q of BUILT_IN_QUESTIONS) {
   if (idSet.has(q.id)) errors.push(`Duplicate curated question id: ${q.id}`);
   idSet.add(q.id);
+  const normPrompt = q.question.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (promptSet.has(normPrompt)) {
+    errors.push(`Duplicate curated prompt on ${q.id}: "${q.question}"`);
+  }
+  promptSet.add(normPrompt);
   checkBasicIntegrity(q, `curated:${q.id}`);
 }
 

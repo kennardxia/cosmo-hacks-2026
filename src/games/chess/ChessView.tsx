@@ -237,9 +237,15 @@ export function ChessView({
     let cancelled = false;
     setEngineStatus('thinking');
     setEngineMsg(`Stockfish thinking (Skill ${customSkill})…`);
+    const aiDepthCap =
+      customSkill <= 2 ? 3 : customSkill <= 6 ? 6 : customSkill <= 12 ? 9 : customSkill <= 16 ? 12 : 16;
     const timer = window.setTimeout(() => {
       sfRef.current
-        ?.evaluateFen(liveFen, { movetimeMs: preset.movetime, skillLevel: customSkill })
+        ?.evaluateFen(liveFen, {
+          movetimeMs: preset.movetime,
+          skillLevel: customSkill,
+          maxDepth: aiDepthCap,
+        })
         .then((res) => {
           if (cancelled || !res.bestMoveUci) {
             if (!cancelled) setEngineStatus('ready');
@@ -334,7 +340,11 @@ export function ChessView({
     }
   };
 
-  const startNewGame = (nextColor: 'w' | 'b' = playerColor, nextPreset: DiffPreset = preset) => {
+  const startNewGame = (
+    nextColor: 'w' | 'b' = playerColor,
+    nextPreset: DiffPreset = preset,
+    overrideSkill?: number
+  ) => {
     reviewAbortRef.current = true;
     sfRef.current?.stop();
     setReviewing(false);
@@ -343,7 +353,7 @@ export function ChessView({
     setRetryMode(null);
     setPlayerColor(nextColor);
     setPreset(nextPreset);
-    setCustomSkill(nextPreset.skill);
+    if (overrideSkill !== undefined) setCustomSkill(overrideSkill);
     setFens([START_FEN]);
     setSans([]);
     setUcis([]);
@@ -754,6 +764,13 @@ export function ChessView({
                 <strong className="text-[var(--sf-text)]">
                   {formatEvalLabel(activeReviewMove.evalAfterCp)}
                 </strong>
+                {activeReviewMove.classification !== 'best' &&
+                  activeReviewMove.bestMoveUci.length >= 4 && (
+                    <span className="ml-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+                      · Best: {activeReviewMove.bestMoveUci.slice(0, 2)}→
+                      {activeReviewMove.bestMoveUci.slice(2, 4)}
+                    </span>
+                  )}
               </span>
             ) : gameResult ? (
               <strong className="text-emerald-600 dark:text-emerald-400">{gameResult}</strong>
@@ -831,14 +848,15 @@ export function ChessView({
                 <span>AI Skill</span>
                 <input
                   type="range"
-                  min={1}
+                  min={0}
                   max={20}
                   value={customSkill}
                   onChange={(e) => setCustomSkill(Number(e.target.value))}
+                  aria-label="Stockfish AI Skill Level"
                   className="h-1.5 flex-1 accent-blue-600 cursor-pointer"
                 />
-                <span className="w-6 text-right tabular-nums text-[var(--sf-text)]">
-                  {customSkill}
+                <span className="tabular-nums text-[var(--sf-text)]">
+                  Lv.{customSkill} (~{StockfishClient.estimateElo(customSkill)} ELO)
                 </span>
               </div>
             </div>

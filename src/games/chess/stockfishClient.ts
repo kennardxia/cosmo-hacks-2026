@@ -94,9 +94,33 @@ export class StockfishClient {
     const clamped = Math.max(0, Math.min(20, Math.round(skill)));
     await this.ensureWorker();
     if (!this.worker || this.currentSkill === clamped) return;
+    const w = this.worker;
     this.currentSkill = clamped;
-    this.worker.postMessage(`setoption name Skill Level value ${clamped}`);
-    this.worker.postMessage('isready');
+    await new Promise<void>((resolve) => {
+      const prev = this.activeListener;
+      const done = window.setTimeout(() => {
+        if (this.activeListener === waitReady) this.activeListener = prev;
+        resolve();
+      }, 1500);
+      const waitReady = (line: string) => {
+        if (line === 'readyok') {
+          window.clearTimeout(done);
+          if (this.activeListener === waitReady) this.activeListener = prev;
+          resolve();
+        }
+      };
+      this.activeListener = waitReady;
+      w.postMessage(`setoption name Skill Level value ${clamped}`);
+      w.postMessage('isready');
+    });
+  }
+
+  /**
+   * Estimates approximate ELO playing strength for Stockfish 19 Skill Level 0..20.
+   */
+  static estimateElo(skill: number): number {
+    const s = Math.max(0, Math.min(20, Math.round(skill)));
+    return Math.round(1200 + s * 95);
   }
 
   stop(): void {
@@ -109,7 +133,7 @@ export class StockfishClient {
 
   async evaluateFen(
     fen: string,
-    opts: { depth?: number; movetimeMs?: number; skillLevel?: number } = {}
+    opts: { depth?: number; movetimeMs?: number; skillLevel?: number; maxDepth?: number } = {}
   ): Promise<EngineEvalResult> {
     await this.ensureWorker();
     if (!this.worker || this.terminated) {
@@ -182,7 +206,9 @@ export class StockfishClient {
       this.activeListener = listener;
       w.postMessage('stop');
       w.postMessage(`position fen ${fen}`);
-      if (opts.movetimeMs) {
+      if (opts.maxDepth) {
+        w.postMessage(`go depth ${opts.maxDepth} movetime ${opts.movetimeMs ?? 600}`);
+      } else if (opts.movetimeMs) {
         w.postMessage(`go movetime ${opts.movetimeMs}`);
       } else {
         w.postMessage(`go depth ${depth}`);

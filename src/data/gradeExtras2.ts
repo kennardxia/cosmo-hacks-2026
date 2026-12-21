@@ -67,10 +67,10 @@ export const GRADE_EXTRA_QUESTIONS_2: Question[] = [
   // Year 9 (0862 Stage 9)
   {
     id: 'm9x-1', subject: 'math', yearTier: 'y7-9', grade: 9, topic: 'Standard Form · 0862', difficulty: 2,
-    question: 'Write 0.00047 in standard form.',
-    options: ['4.7 × 10⁻⁴', '4.7 × 10⁻³', '47 × 10⁻⁵', '4.7 × 10⁴'],
+    question: 'Write 6 400 000 in standard form.',
+    options: ['6.4 × 10⁶', '6.4 × 10⁵', '64 × 10⁵', '6.4 × 10⁻⁶'],
     answerIndex: 0,
-    explanation: 'Moving the decimal point 4 places right gives 4.7 × 10⁻⁴.',
+    explanation: '6 400 000 = 6.4 × 1 000 000 = 6.4 × 10⁶.',
   },
   {
     id: 'm9x-2', subject: 'math', yearTier: 'y7-9', grade: 9, topic: 'Difference of Squares · 0862', difficulty: 3,
@@ -139,10 +139,10 @@ export const GRADE_EXTRA_QUESTIONS_2: Question[] = [
   },
   {
     id: 'm11x-3', subject: 'math', yearTier: 'y10-11', grade: 11, topic: 'Perpendicular Lines · 0580', difficulty: 3,
-    question: 'Line L has gradient 2/5. What is the gradient of a line perpendicular to L?',
-    options: ['-5/2', '5/2', '-2/5', '-1/5'],
+    question: 'Line P has gradient -3/4. What is the gradient of a line perpendicular to P?',
+    options: ['4/3', '-4/3', '3/4', '-1/4'],
     answerIndex: 0,
-    explanation: 'Perpendicular gradients satisfy m₁ × m₂ = -1, so m₂ = -5/2.',
+    explanation: 'Perpendicular gradients satisfy m₁ × m₂ = -1, so (-3/4) × (4/3) = -1.',
   },
   {
     id: 'm11x-4', subject: 'math', yearTier: 'y10-11', grade: 11, topic: 'Fractional Indices · 0580', difficulty: 3,
@@ -505,10 +505,10 @@ export const GRADE_EXTRA_QUESTIONS_2: Question[] = [
   },
   {
     id: 'c9x-3', subject: 'cs', yearTier: 'y7-9', grade: 9, topic: 'Character Sets · 0860', difficulty: 2,
-    question: 'Why was Unicode created to supersede 7-bit ASCII?',
-    options: ['ASCII only represents 128 characters, whereas Unicode supports global scripts and emoji', 'ASCII cannot store English letters', 'Unicode uses fewer bits per character', 'ASCII only works on printers'],
+    question: 'How many distinct characters can standard 7-bit ASCII represent?',
+    options: ['128 characters', '64 characters', '256 characters', '1024 characters'],
     answerIndex: 0,
-    explanation: '7-bit ASCII covers only 128 English/control symbols; Unicode encodes >140,000 multilingual characters.',
+    explanation: '7 bits give 2⁷ = 128 unique character codes (0 to 127).',
   },
   {
     id: 'c9x-4', subject: 'cs', yearTier: 'y7-9', grade: 9, topic: 'Subroutines · 0860', difficulty: 3,
@@ -520,10 +520,10 @@ export const GRADE_EXTRA_QUESTIONS_2: Question[] = [
   // Year 10 (IGCSE 0478)
   {
     id: 'c10x-1', subject: 'cs', yearTier: 'y10-11', grade: 10, topic: 'IGCSE Von Neumann · 0478', difficulty: 2,
-    question: 'Which CPU register holds the memory address of the NEXT instruction to be fetched?',
-    options: ['Program Counter (PC)', 'Accumulator (ACC)', 'Memory Data Register (MDR)', 'Current Instruction Register (CIR)'],
+    question: 'Which CPU register temporarily stores the result of calculations performed by the ALU?',
+    options: ['Accumulator (ACC)', 'Program Counter (PC)', 'Memory Address Register (MAR)', 'Status Bus'],
     answerIndex: 0,
-    explanation: 'The Program Counter stores the address of the next instruction and increments during the FDE cycle.',
+    explanation: 'The Accumulator (ACC) holds intermediate arithmetic and logic results from the ALU.',
   },
   {
     id: 'c10x-2', subject: 'cs', yearTier: 'y10-11', grade: 10, topic: 'IGCSE Data Transmission · 0478', difficulty: 2,
@@ -614,10 +614,10 @@ export const GRADE_EXTRA_QUESTIONS_2: Question[] = [
   },
   {
     id: 'c13x-2', subject: 'cs', yearTier: 'y12-13', grade: 13, topic: 'A2 Recursion · 9618', difficulty: 3,
-    question: 'What happens if a recursive function lacks a reachable base case?',
-    options: ['Infinite recursion leading to Stack Overflow', 'It automatically returns 0', 'The compiler converts it into a switch statement', 'It executes in O(1) time'],
+    question: 'Which data structure does a runtime system use to store return addresses and local variables for each recursive call?',
+    options: ['The Call Stack', 'A FIFO Queue', 'A Hash Bucket', 'A Static ROM Table'],
     answerIndex: 0,
-    explanation: 'Without a base case, stack frames accumulate endlessly until call-stack memory is exhausted.',
+    explanation: 'Each recursive call pushes a new stack frame onto the call stack and pops it upon returning.',
   },
   {
     id: 'c13x-3', subject: 'cs', yearTier: 'y12-13', grade: 13, topic: 'A2 OOP Principles · 9618', difficulty: 3,

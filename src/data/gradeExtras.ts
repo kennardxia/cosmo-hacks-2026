@@ -405,9 +405,9 @@ export const GRADE_EXTRA_QUESTIONS: Question[] = [
   },
   {
     id: 'gr-c-7-3', subject: 'cs', yearTier: 'y7-9', grade: 7, topic: 'Computational Thinking · 0860', difficulty: 1,
-    question: 'Breaking a large programming problem into smaller, manageable sub-tasks is called:',
-    options: ['Decomposition', 'Encryption', 'Compilation', 'Defragmentation'], answerIndex: 0,
-    explanation: 'Decomposition divides complex problems into simpler parts that are easier to solve and test.',
+    question: 'Hiding unnecessary real-world details to focus only on essential features of a problem is called:',
+    options: ['Abstraction', 'Encryption', 'Compilation', 'Defragmentation'], answerIndex: 0,
+    explanation: 'Abstraction strips away irrelevant detail (like a subway map showing lines rather than street bends).',
   },
   {
     id: 'gr-c-8-1', subject: 'cs', yearTier: 'y7-9', grade: 8, topic: 'Logic Gates · 0860', difficulty: 2,
